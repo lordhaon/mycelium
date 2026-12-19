@@ -32,7 +32,7 @@ import org.json.JSONObject;
 // checks every hash, and switches to them the next time the game starts.
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
-    static final String RAW = "https://raw.githubusercontent.com/lordhaon/mycelium/main/";
+    static final String REPO = "lordhaon/mycelium";
     static final String TAG = "Mycelium";
     WebView web;
 
@@ -100,10 +100,16 @@ public class MainActivity extends Activity {
     void checkForUpdate() {
         new Thread(() -> {
             try {
-                byte[] text = get(RAW + "game-manifest.json?t=" + System.currentTimeMillis());
+                // pin everything to the newest commit, so the manifest and files always match and nothing is stale
+                String raw = "https://raw.githubusercontent.com/" + REPO + "/main/";
+                try {
+                    String sha = new String(get("https://api.github.com/repos/" + REPO + "/commits/main", "application/vnd.github.sha"), "UTF-8").trim();
+                    if (sha.matches("[0-9a-f]{40}")) raw = "https://raw.githubusercontent.com/" + REPO + "/" + sha + "/";
+                } catch (IOException e) { Log.w(TAG, "commit lookup failed, using main: " + e); }
+                byte[] text = get(raw + "game-manifest.json");
                 JSONObject remote = new JSONObject(new String(text, "UTF-8"));
                 JSONObject local = new JSONObject(new String(readAll(open("game-manifest.json")), "UTF-8"));
-                if (remote.getString("version").equals(local.getString("version"))) return;
+                if (remote.getString("version").equals(local.getString("version"))) { Log.i(TAG, "up to date: " + local.getString("version")); return; }
                 int app = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
                 if (remote.optInt("minApp", 1) > app) { Log.i(TAG, "update needs a newer app"); return; }
                 File n = next();
@@ -118,7 +124,7 @@ public class MainActivity extends Activity {
                     if (lf.has(p) && sha.equals(lf.getJSONObject(p).optString("sha"))) {
                         try { data = readAll(open(p)); } catch (IOException e) { data = null; }
                     }
-                    if (data == null || !sha.equals(sha256(data))) { data = get(RAW + p.replace(" ", "%20") + "?v=" + sha.substring(0, 12)); got++; }
+                    if (data == null || !sha.equals(sha256(data))) { data = get(raw + p.replace(" ", "%20")); got++; }
                     if (!sha.equals(sha256(data))) throw new IOException("hash mismatch for " + p);
                     write(new File(n, p), data);
                 }
@@ -134,8 +140,11 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    static byte[] get(String url) throws IOException {
+    static byte[] get(String url) throws IOException { return get(url, null); }
+    static byte[] get(String url, String accept) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        if (accept != null) c.setRequestProperty("Accept", accept);
+        c.setRequestProperty("User-Agent", "Mycelium-app");
         c.setConnectTimeout(8000); c.setReadTimeout(15000); c.setUseCaches(false);
         try {
             if (c.getResponseCode() != 200) throw new IOException(url + " -> " + c.getResponseCode());
