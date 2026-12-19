@@ -367,6 +367,8 @@ function collectTruffle(byFox) {
 
 /* saving */
 function save() { S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+// the Android app calls this to save right before it swaps in a downloaded update and reloads
+window.myceliumSave = () => { save(); return true; };
 function load(d) {
   S = Object.assign(fresh(), d || {});
   S.owned = T.map((_, i) => (d && d.owned && d.owned[i]) || 0);

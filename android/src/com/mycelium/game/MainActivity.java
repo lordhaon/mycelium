@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        freshInstall();
         boolean updated = applyPending();
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -83,6 +84,15 @@ public class MainActivity extends Activity {
     String version() {
         try { return new JSONObject(new String(readAll(open("game-manifest.json")), "UTF-8")).getString("version"); }
         catch (Exception e) { return "?"; }
+    }
+
+    // a newly installed APK carries its own game files, so drop any copy downloaded for an older APK
+    void freshInstall() {
+        try {
+            int app = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            android.content.SharedPreferences p = getSharedPreferences("app", MODE_PRIVATE);
+            if (p.getInt("apk", -1) != app) { deleteTree(live()); deleteTree(next()); p.edit().putInt("apk", app).apply(); }
+        } catch (Exception e) { Log.w(TAG, "install check failed: " + e); }
     }
 
     // a finished download becomes the live copy; a half-finished one is thrown away
@@ -132,12 +142,25 @@ public class MainActivity extends Activity {
                 write(new File(n, ".ready"), new byte[0]);
                 final int count = got;
                 Log.i(TAG, "downloaded version " + remote.getString("version") + ", " + count + " files changed");
-                runOnUiThread(() -> Toast.makeText(this, "Mycelium update ready (" + count + " files). It starts next time you open the game.", Toast.LENGTH_LONG).show());
+                runOnUiThread(this::applyNow);
             } catch (Exception e) {
                 Log.w(TAG, "update check failed: " + e);
                 deleteTree(next());
             }
         }).start();
+    }
+
+    // switch to a finished download straight away: the game saves first, then the page reloads on the new files.
+    // A game too old to save on request keeps playing, and the update starts on the next launch instead.
+    void applyNow() {
+        web.evaluateJavascript("(window.myceliumSave ? window.myceliumSave() : false)", r -> {
+            if ("true".equals(r) && applyPending()) {
+                web.reload();
+                Toast.makeText(this, "Mycelium updated to version " + version(), Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Mycelium update ready. It starts next time you open the game.", Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     static byte[] get(String url) throws IOException { return get(url, null); }
