@@ -1,5 +1,5 @@
 {
- "version": "f9f9127afc52",
+ "version": "469696ecf08d",
  "minApp": 2,
  "files": {
   "game.js": {
@@ -7,8 +7,8 @@
    "size": 120394
   },
   "index.html": {
-   "sha": "f83aae27e7c4f954b4ae2dac45d49e08ac815826e4f9a1e23727b7ab51ff8503",
-   "size": 1470
+   "sha": "a3401cdba9849e2f4b82b9721a92b1d0182cc128f4b5ac864a35aab85a8985bc",
+   "size": 1435
   },
   "pixelfx/LICENSE.txt": {
    "sha": "553c30b19cb6dc6f717885e3f1c96ce905085399f82645a2ab14a7671a3eb48f",
