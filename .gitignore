@@ -1,0 +1,7 @@
+android/build/
+android/*.apk
+android/*.keystore
+android/shot*.png
+v1/
+__pycache__/
+android/*.idsig

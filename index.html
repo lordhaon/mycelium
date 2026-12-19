@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mycelium</title>
+<meta name="claude:search" content="Mycelium is a pixel-art idle incremental game about growing a glowing fungal network under a night forest floor. Click the toadstool to absorb nutrients, buy eight tiers of growth from spores to a world bloom, hit milestones, catch golden truffles and fruit to restart with permanent spores. The whole interface is drawn in chunky pixels with animated pixel effects.">
+<style>
+html,body{margin:0;height:100%;background:#0d1511;color:#ecf3e2;overflow:hidden}
+#wrap{position:fixed;inset:0;display:grid;place-items:center;background:#0d1511}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;outline:none}
+canvas:focus-visible{outline:2px solid #c8f27a}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:600 18px/1.4 system-ui,sans-serif;color:#c8f27a}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv" tabindex="0" role="application" aria-label="Mycelium, a pixel idle game. Click the toadstool or press space to absorb nutrients. Press 1 to 8 to buy growth."></canvas></div>
+<div id="load">Growing the network…</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

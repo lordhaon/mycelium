@@ -1,0 +1,154 @@
+{
+ "version": "f1eb755d2903",
+ "minApp": 2,
+ "files": {
+  "game.js": {
+   "sha": "00ef07115cfdb364a5269e8bccdf180a850b5aa685179ebae4845f72f0038145",
+   "size": 120134
+  },
+  "index.html": {
+   "sha": "645632e413a56ade4ea66b5a9d073979793d6c21001b2358fd9cca4b07b1afa5",
+   "size": 1336
+  },
+  "pixelfx/LICENSE.txt": {
+   "sha": "553c30b19cb6dc6f717885e3f1c96ce905085399f82645a2ab14a7671a3eb48f",
+   "size": 1115
+  },
+  "pixelfx/NOTICE.txt": {
+   "sha": "2f55a853d19896ca41af3d35a47324ec51c1a07a23d90266b0691f2564d89716",
+   "size": 631
+  },
+  "pixelfx/core/act.js": {
+   "sha": "a889dc43a2a29b68ab81a8454037300548406cac06eb0fb11351dd0f5472d061",
+   "size": 24502
+  },
+  "pixelfx/core/actor.js": {
+   "sha": "be6db54805c24143d11ad7e56f5360515757e59fa1dca13891c68c39f920cf5b",
+   "size": 4492
+  },
+  "pixelfx/core/chain.js": {
+   "sha": "9aeaaa2b123f2f209432adb71473011aa970fea8cebb161e0808620eceaf910f",
+   "size": 2183
+  },
+  "pixelfx/core/color.js": {
+   "sha": "7b66ada79a732bda905ecbce4612231e50f33f3b6bd961c22c03efde19beee5e",
+   "size": 5370
+  },
+  "pixelfx/core/font.js": {
+   "sha": "5fdba0ac43f4886f3a80e39db35bf01c806953daf101c5bccee2592750fc9adc",
+   "size": 5487
+  },
+  "pixelfx/core/fx.js": {
+   "sha": "87ef1a49bfb09403860abf410f1fdbcf80d96bb0aedae6d73ccadf1a113ad0d7",
+   "size": 5238
+  },
+  "pixelfx/core/index.js": {
+   "sha": "7f091ce296a10273cfe06d34219c0f809c062f9c3e7a218414e2efad320ef1ee",
+   "size": 924
+  },
+  "pixelfx/core/math.js": {
+   "sha": "d8a788209cbd3bd21fd5d6839d4d96a95a80e9743d4ecc9812f548901c5f275a",
+   "size": 6254
+  },
+  "pixelfx/core/painter.js": {
+   "sha": "7e6c6cf87f351abbf4519d2996c33dfcdfc44c8b6cdd158fde982408464c1e86",
+   "size": 17070
+  },
+  "pixelfx/core/particles.js": {
+   "sha": "2de981a69439e3543a9741dbb20c116a2be346872f6ed326fb2e09e648a6fa69",
+   "size": 3334
+  },
+  "pixelfx/core/poses.js": {
+   "sha": "a817b1c0d11e21f7dd759ec942f46a753b0429309a4a225f511931a282b4c269",
+   "size": 2260
+  },
+  "pixelfx/core/rig.js": {
+   "sha": "9ca03b6620ea4100ca19f5e12e2338c4f61f0b9e62ad37dacc3dabc58838b0d9",
+   "size": 28968
+  },
+  "pixelfx/core/scene.js": {
+   "sha": "33379b9efeb696824acc2e14a39301fb8db538808741da9640dc77b80a196866",
+   "size": 1724
+  },
+  "pixelfx/core/shapes.js": {
+   "sha": "440e8244b752b626daeec565806a5031ac25049142e9292c4f25aa38dad50019",
+   "size": 2280
+  },
+  "pixelfx/core/sim.js": {
+   "sha": "1446a6462ec5fdad9818a5f620e2befdf38c4eebaaa1475fe96ee077ed5f285f",
+   "size": 19972
+  },
+  "pixelfx/fx/nature/_lib.js": {
+   "sha": "e4f3e9b34a838a6f05bfd99cab7e6fa2a82694e7905bd0066322468864be0dfe",
+   "size": 15777
+  },
+  "pixelfx/fx/nature/healing-bloom.js": {
+   "sha": "453173c0844d6827e50abeceac166c965259bdd3ecd17d11a68e00ddcab6ce96",
+   "size": 10283
+  },
+  "pixelfx/fx/nature/spore-burst.js": {
+   "sha": "d62682d069e0656aebf35b0a3e654811dffdc40fadb23450f926f7821e8cf17d",
+   "size": 8428
+  },
+  "pixelfx/fx/pickups/_lib.js": {
+   "sha": "e3e8700dd4c82e78c41edbf78e6b91a3bd8058273a598226762985d63cc3b5cd",
+   "size": 21334
+  },
+  "pixelfx/fx/pickups/collect-burst.js": {
+   "sha": "3d0f58fa6bb91bae5ebad8b32ffd7dce3af5e05bf6b36317eb6e074d50499263",
+   "size": 4344
+  },
+  "pixelfx/fx/pickups/xp-orb.js": {
+   "sha": "3fc433582cdaea526635095d1aa0986f8d04d69b45a0e8aa3b5985a71d976bcc",
+   "size": 3355
+  },
+  "pixelfx/fx/ui/_lib.js": {
+   "sha": "d58fb4ece2f426daadc494e1647650fa72f9369e502dae13b66d66831660f06a",
+   "size": 9506
+  },
+  "pixelfx/fx/ui/achievement.js": {
+   "sha": "6f9462f0553001c3d4ba7d4de180ca35f281449b622fe0a69973cd0a6f8267bf",
+   "size": 6558
+  },
+  "pixelfx/fx/ui/crit-number.js": {
+   "sha": "1ffa0a03fbb4e962d0e6491e221ebc78e067a7d501a214cc7ab65a37672c1084",
+   "size": 11863
+  },
+  "pixelfx/fx/ui/damage-number.js": {
+   "sha": "7d61183eece9d8ac33d28f90ff168a38e39ef846be3089cd2bc804f85e72031b",
+   "size": 4313
+  },
+  "pixelfx/fx/weather/_lib.js": {
+   "sha": "e40c89da8585c2190622cf1754208641ffdeaa3e9592eac53b4a2b50986bb7ee",
+   "size": 15061
+  },
+  "pixelfx/fx/weather/fireflies.js": {
+   "sha": "cc11f429959175862a450c1276809953d432eca80bed6f0db009657eb4d2f14f",
+   "size": 5876
+  },
+  "sound.js": {
+   "sha": "b9ce410cd479fcfbff86e1b554531aa182082778dabed7572b716cafc4fcb2d1",
+   "size": 18960
+  },
+  "voices/commune.json": {
+   "sha": "83046d3ff63cff394fae059867f23cf299184b136e0a8e995ea7c08ac83c84ab",
+   "size": 11279
+  },
+  "voices/cordyceps.json": {
+   "sha": "bb58a78e6f356f5190d70bf464f762c8e68e7b77c048c147bfa2e7d9d11fdfdb",
+   "size": 19218
+  },
+  "voices/enoki.json": {
+   "sha": "a77dda0a242aba76e2d0b8b266f586cf70820102078a45364360d79ad3ca4377",
+   "size": 20672
+  },
+  "voices/ghost.json": {
+   "sha": "d149b6e5382ea648cf3004de59ad460868bcd6ec5ce88fcc9f375555ec7b0672",
+   "size": 24716
+  },
+  "voices/index.json": {
+   "sha": "69eb53e1495f05945b178f4149cc64bcc47599f19af1489ea91687f5bad59c3c",
+   "size": 55
+  }
+ }
+}

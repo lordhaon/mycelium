@@ -1,0 +1,20 @@
+# Keeps game-manifest.json in step with the game files, so the Android app always sees the latest version.
+name: Update game manifest
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/make_manifest.py
+      - name: Commit the manifest if it changed
+        run: |
+          if git diff --quiet game-manifest.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update game manifest" game-manifest.json
+          git push
