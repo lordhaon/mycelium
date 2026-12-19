@@ -4,6 +4,22 @@ A pixel-art idle game about growing a glowing fungal network under a night fores
 eight tiers of mycelium, catch truffles, fruit for spores, climb a 216-skill spore tree, adopt and level pets,
 take on challenges, and fight pests and bosses in the wilds.
 
+![Mycelium: the forest, the glowing network and the growth list](docs/screenshots/desktop-grow.png)
+
+| | |
+|---|---|
+| ![Boss fight against the Giant slug](docs/screenshots/desktop-boss.png) | ![The 216-skill spore tree](docs/screenshots/desktop-tree.png) |
+| **The wilds:** pests and bosses, with gear and trophies | **The spore tree:** 216 skills and keystones |
+| ![Pets tab](docs/screenshots/desktop-pets.png) | |
+| **Pets:** seven forest friends to adopt and level up | |
+
+On phones the game switches to a drawer layout:
+
+<p>
+  <img src="docs/screenshots/phone-grow.png" width="280" alt="Mycelium on a phone">
+  <img src="docs/screenshots/phone-pets.png" width="280" alt="The pets tab on a phone">
+</p>
+
 ## Play
 
 Serve this folder with any static web server and open `index.html`, for example `python -m http.server 8830`.
@@ -11,8 +27,8 @@ Serve this folder with any static web server and open `index.html`, for example 
 ## Android app
 
 `android/` is a small WebView app that plays the game offline. On each launch it checks this repository's
-`game-manifest.json`, downloads any changed game files, verifies their SHA-256 hashes, and switches to them the
-next time it starts, keeping your save.
+`game-manifest.json`, downloads any changed game files, verifies their SHA-256 hashes, saves your game and
+switches to the new files straight away.
 
 - Build: `cd android && sh build.sh` (needs the Android SDK and a JDK). It signs with `android/mycelium.keystore`,
   which is kept out of the repository.
