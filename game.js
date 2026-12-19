@@ -1344,9 +1344,12 @@ function drawWilds(x, y, w) {
   txt(`TROPHIES ${ZONES.filter((Z) => trophy(Z.boss.id)).length}/${ZONES.length}`, x + w - 2, y + 2, C.gold, { align: "right" });
   return y + 12;
 }
+// which build of the game this is, from game-manifest.json (the Android app updates by it)
+let gameVer = "?";
+fetch("game-manifest.json").then((r) => r.json()).then((m) => { gameVer = m.version.toUpperCase(); }).catch(() => {});
 function drawRec(x, y, w) {
   txt("THIS NETWORK", x + 2, y + 2, C.ink, { font: "big" }); y += 13;
-  const st = [["Nutrients ever", fmt(S.life)], ["This run", fmt(S.run)], ["Best per second", fmt(S.best)], ["Growth owned", total()], ["Absorbs", S.clicks], ["Truffles found", S.truffles], ["Times fruited", S.fruits], ["Spores earned", S.ever], ["Pets petted", S.petted], ["Challenges won", chWins()], ["Pests beaten", W().kills], ["Run length", time((Date.now() - S.runBorn) / 1000)], ["Network age", time((Date.now() - S.born) / 1000)]];
+  const st = [["Nutrients ever", fmt(S.life)], ["This run", fmt(S.run)], ["Best per second", fmt(S.best)], ["Growth owned", total()], ["Absorbs", S.clicks], ["Truffles found", S.truffles], ["Times fruited", S.fruits], ["Spores earned", S.ever], ["Pets petted", S.petted], ["Challenges won", chWins()], ["Pests beaten", W().kills], ["Run length", time((Date.now() - S.runBorn) / 1000)], ["Network age", time((Date.now() - S.born) / 1000)], ["Game version", gameVer]];
   const cols = w >= 230 ? 2 : 1, cw = Math.floor(w / cols);
   st.forEach(([a, b], i) => { const cx = x + (i % cols) * cw, cy = y + Math.floor(i / cols) * 9; txt(a, cx + 2, cy, C.dim); txt(b, cx + cw - 6, cy, C.ink, { align: "right" }); });
   y += Math.ceil(st.length / cols) * 9 + 6;
