@@ -1,6 +1,9 @@
 package com.mycelium.game;
 
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageInstaller;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -8,6 +11,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -20,10 +24,12 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Iterator;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 // The game in a fullscreen WebView. Its files are served at a fixed https origin, so ES modules and fetch() work and
@@ -34,7 +40,11 @@ public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String REPO = "lordhaon/mycelium";
     static final String TAG = "Mycelium";
+    static final String INSTALLED = "com.mycelium.game.INSTALL_STATUS";
     WebView web;
+    // a newer APK on GitHub's latest release: its version and download link; state is "", "downloading" or "failed"
+    volatile String newApp = "", newAppUrl = "", newAppSha = "", appState = "";
+    volatile int lastSession = -1;
 
     File live() { return new File(getFilesDir(), "www"); }
     File next() { return new File(getFilesDir(), "www-next"); }
@@ -66,11 +76,103 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        web.addJavascriptInterface(new Bridge(), "MyceliumApp");
         setContentView(web);
         hideBars();
         if (b != null) web.restoreState(b); else web.loadUrl("https://" + HOST + "/index.html");
         if (updated) Toast.makeText(this, "Mycelium updated to version " + version(), Toast.LENGTH_SHORT).show();
         checkForUpdate();
+        checkForApp();
+    }
+
+    // what the game page can ask the app: its version, whether a newer APK is out, and to install it
+    class Bridge {
+        @JavascriptInterface public String appVersion() { return appVersionName(); }
+        @JavascriptInterface public String newApp() { return newApp; }
+        @JavascriptInterface public String appState() { return appState; }
+        @JavascriptInterface public void updateApp() { if (!newApp.isEmpty() && !"downloading".equals(appState)) installApp(); }
+    }
+
+    String appVersionName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+    }
+
+    // 0.1.10 is newer than 0.1.9: compare the numbers one by one
+    static boolean newer(String a, String b) {
+        String[] x = a.replaceAll("[^0-9.]", "").split("\\."), y = b.replaceAll("[^0-9.]", "").split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length && !x[i].isEmpty() ? Integer.parseInt(x[i]) : 0, q = i < y.length && !y[i].isEmpty() ? Integer.parseInt(y[i]) : 0;
+            if (p != q) return p > q;
+        }
+        return false;
+    }
+
+    // look at the newest GitHub release; if it has an APK newer than this app, tell the game
+    void checkForApp() {
+        new Thread(() -> {
+            try {
+                JSONObject rel = new JSONObject(new String(get("https://api.github.com/repos/" + REPO + "/releases/latest", "application/vnd.github+json"), "UTF-8"));
+                String tag = rel.getString("tag_name"), mine = appVersionName();
+                if (!newer(tag, mine)) { Log.i(TAG, "app up to date: " + mine + ", latest release " + tag); return; }
+                JSONArray assets = rel.getJSONArray("assets");
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.getJSONObject(i);
+                    String url = a.getString("browser_download_url");
+                    if (!a.getString("name").endsWith(".apk") || !url.startsWith("https://github.com/" + REPO + "/releases/download/")) continue;
+                    String dg = a.optString("digest", "");
+                    newAppSha = dg.startsWith("sha256:") ? dg.substring(7) : "";
+                    newAppUrl = url;
+                    newApp = tag.replaceFirst("^v", "");
+                    Log.i(TAG, "new app " + newApp + " (this is " + mine + ")");
+                    return;
+                }
+            } catch (Exception e) { Log.w(TAG, "release check failed: " + e); }
+        }).start();
+    }
+
+    // download the APK, check it, and hand it to Android's installer, which asks the player to confirm
+    void installApp() {
+        appState = "downloading";
+        new Thread(() -> {
+            try {
+                byte[] apk = get(newAppUrl);
+                if (!newAppSha.isEmpty() && !newAppSha.equals(sha256(apk))) throw new IOException("APK hash mismatch");
+                PackageInstaller pi = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                sp.setAppPackageName(getPackageName());
+                // a session left over from an install the player backed out of is dropped first
+                if (lastSession >= 0) { try { pi.abandonSession(lastSession); } catch (Exception e) { } }
+                int id = pi.createSession(sp);
+                lastSession = id;
+                try (PackageInstaller.Session ses = pi.openSession(id)) {
+                    try (OutputStream o = ses.openWrite("mycelium.apk", 0, apk.length)) { o.write(apk); ses.fsync(o); }
+                    Intent back = new Intent(this, MainActivity.class).setAction(INSTALLED).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    PendingIntent pend = PendingIntent.getActivity(this, id, back, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+                    ses.commit(pend.getIntentSender());
+                }
+                Log.i(TAG, "app " + newApp + " handed to the installer");
+                // Android's screens take it from here; if the player backs out, the button works again
+                appState = "";
+            } catch (Exception e) {
+                Log.w(TAG, "app update failed: " + e);
+                appState = "failed";
+            }
+        }).start();
+    }
+
+    // the installer reports back here: when it needs the player's OK, show its screen
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (!INSTALLED.equals(i.getAction())) return;
+        int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) { confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(confirm); }
+        } else if (st != PackageInstaller.STATUS_SUCCESS) {
+            Log.w(TAG, "install status " + st + ": " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            appState = "failed";
+            Toast.makeText(this, "The app update didn't install", Toast.LENGTH_LONG).show();
+        }
     }
 
     // a game file: the downloaded copy if there is one, else the one built into the APK
