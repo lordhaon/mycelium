@@ -253,6 +253,7 @@ function globalMul(now = Date.now()) {
   if (hasPet("beetle")) m *= 1 + 0.25 * petLv("beetle");
   if (trophy("queen")) m *= 1.5;
   if (trophy("rot")) m *= 2;
+  if (now < (S.surge || 0)) m *= 2;
   if (fight && fight.boss && fight.boss.kind === "heal" && fight.foes.some((f) => f.boss)) m *= 0.5;
   if (inCh("dry")) m /= 10;
   if (S.perks.web) m *= 1 + 0.1 * S.owned.filter((o) => o > 0).length;
@@ -262,7 +263,7 @@ function globalMul(now = Date.now()) {
   return m;
 }
 const nps = (now) => { const g = globalMul(now); return T.reduce((a, t) => a + S.owned[t.i] * t.prod * tierMul(t.i) * g, 0); };
-const baseNps = () => { const was = S.fxProd, can = S.fxCan; S.fxProd = 0; S.fxCan = 0; const v = nps(); S.fxProd = was; S.fxCan = can; return v; };
+const baseNps = () => { const was = S.fxProd, can = S.fxCan, sg = S.surge; S.fxProd = 0; S.fxCan = 0; S.surge = 0; const v = nps(); S.fxProd = was; S.fxCan = can; S.surge = sg; return v; };
 function clickVal() {
   let add = 1, mul = 1, pct = 0;
   for (const u of UP) if (S.ups[u.id]) { add += u.eff.clickAdd || 0; mul *= u.eff.clickMul || 1; pct += u.eff.clickPct || 0; }
@@ -418,7 +419,7 @@ const PAN = {
   barH: mk({ outline: "#060908", rim: "#5e4630", top: "#3a2717", body: "#2e1f12", low: "#1c130b" }),
 };
 
-const ui = { drawer: 1, tab: "grow", scroll: { grow: 0, ups: 0, tree: 0, pets: 0, wilds: 0, fruit: 0, rec: 0, set: 0 }, sel: "heart", max: {}, toast: null, dialog: null, confirmFruit: 0, confirmWipe: 0, squish: 0 };
+const ui = { drawer: 1, tab: "grow", scroll: { grow: 0, ups: 0, tree: 0, pets: 0, wilds: 0, fruit: 0, rec: 0, set: 0, bonus: 0 }, sel: "heart", max: {}, toast: null, dialog: null, confirmFruit: 0, confirmWipe: 0, squish: 0 };
 function toast(msg) { ui.toast = { msg, t: 2.2 }; }
 function dialog(title, text, delay = 0) { if (delay) ui.later = { title, text, at: Date.now() + delay }; else ui.dialog = { title, text }; }
 
@@ -1048,10 +1049,17 @@ function drawHead() {
   const gh = hit(bx - 2, 5, 16, 16, openSettings), gc = ui.tab === "set" && (L.wide || ui.drawer) ? C.glow : gh ? C.ink : C.dim;
   gearIcon(P, bx + 6, 13, gc);
   bx += 18;
+  if (bonusOn()) {
+    const bh = hit(bx - 2, 5, 16, 16, openBonus), bc = ui.tab === "bonus" && (L.wide || ui.drawer) ? C.glow : bh ? C.ink : hex(GOLD[4]);
+    giftIcon(P, bx + 6, 13, bc);
+    if (bonusReady()) P.rect(bx + 11, 6, 3, 3, C.cap);
+    bx += 18;
+  }
   // how many times you have fruited: it is what unlocks the tabs
   const fh = hit(bx + 1, 6, tw(S.fruits) + 14, 14, () => pickTab("fruit"));
   tabIcon(P, "fruit", bx + 6, 13, fh ? C.ink : hex(GOLD[4]));
   txt(S.fruits, bx + 12, 10, hex(GOLD[5]));
+  if (Date.now() < (S.surge || 0)) txt("X2 " + clock((S.surge - Date.now()) / 1000), bx + 18 + tw(S.fruits), 10, C.glow);
   txt(fmt(S.n), w - 6, 3, C.ink, { font: "big", scale: 2, align: "right", shadow: hex("#1f3328") });
   txt(fmt(nps()) + " A SECOND", w - 6, 19, C.dim, { align: "right" });
 }
@@ -1084,6 +1092,11 @@ function gearIcon(p, cx, cy, c) {
   p.circle(cx, cy, 3.2, c); p.circle(cx, cy, 1.2, C.head);
   for (const [dx, dy] of [[0, -5], [0, 4], [-5, 0], [4, 0], [-4, -4], [3, -4], [-4, 3], [3, 3]]) p.rect(cx + dx, cy + dy, 2, 2, c);
 }
+function giftIcon(p, cx, cy, c) {
+  p.rect(cx - 4, cy - 1, 9, 6, c); p.rect(cx - 5, cy - 3, 11, 3, c); p.rect(cx, cy - 3, 1, 8, C.head);
+  p.rect(cx - 3, cy - 6, 2, 2, c); p.rect(cx + 2, cy - 6, 2, 2, c); p.px(cx - 1, cy - 4, c); p.px(cx + 1, cy - 4, c);
+}
+function openBonus() { if (ui.tab === "bonus" && !L.wide && ui.drawer) { setDrawer(0); return; } ui.tab = "bonus"; if (!L.wide && !ui.drawer) setDrawer(1); }
 function openSettings() { if (ui.tab === "set" && !L.wide && ui.drawer) { setDrawer(0); return; } ui.tab = "set"; if (!L.wide && !ui.drawer) setDrawer(1); }
 function lockIcon(p, cx, cy, c) { p.rect(cx - 3, cy - 1, 7, 6, c); p.rect(cx - 2, cy - 4, 1, 3, c); p.rect(cx + 2, cy - 4, 1, 3, c); p.rect(cx - 1, cy - 5, 3, 1, c); p.px(cx, cy + 1, C.head); p.px(cx, cy + 2, C.head); }
 const TABS = [["grow", "GROW"], ["ups", "UPGRADES"], ["tree", "TREE"], ["wilds", "WILDS"], ["pets", "PETS"], ["fruit", "FRUIT"], ["rec", "RECORD"]];
@@ -1144,7 +1157,7 @@ function drawIconBar() {
   P.rect(hd.x, hd.y, hd.w, hd.h, C.head); P.rect(hd.x, hd.y, hd.w, 1, hex("#2f4a38"));
   const hv = hit(hd.x, hd.y, hd.w, hd.h, () => setDrawer(ui.drawer ? 0 : 1));
   P.rect(Math.round(hd.w / 2) - 12, hd.y + 3, 24, 3, hv ? C.glow : hex("#3f6a48"));
-  if (!ui.drawer) txt((ui.tab === "set" ? "SETTINGS" : tabOpen(ui.tab) ? TABS.find((t) => t[0] === ui.tab)[1] : "???"), hd.w - 6, hd.y + 2, C.dim, { align: "right" });
+  if (!ui.drawer) txt((ui.tab === "set" ? "SETTINGS" : ui.tab === "bonus" ? "BONUSES" : tabOpen(ui.tab) ? TABS.find((t) => t[0] === ui.tab)[1] : "???"), hd.w - 6, hd.y + 2, C.dim, { align: "right" });
 }
 
 /* ---------- the tabs ---------- */
@@ -1395,8 +1408,11 @@ function drawWilds(x, y, w) {
 let gameVer = "?";
 // in the Android app: its version, and a newer APK from GitHub's latest release that it can install
 const APP = window.MyceliumApp;
-const app = { ver: "", next: "", state: "", later: false };
-function appPoll() { try { app.ver = APP.appVersion(); app.next = APP.newApp(); app.state = APP.appState(); } catch {} }
+const app = { ver: "", next: "", state: "", later: false, ad: false, sup: false, price: "" };
+function appPoll() {
+  try { app.ver = APP.appVersion(); app.next = APP.newApp(); app.state = APP.appState(); } catch {}
+  try { if (APP.showAd) { app.ad = APP.adReady(); app.sup = APP.supporter(); app.price = APP.packPrice(); } } catch {}
+}
 if (APP) { appPoll(); setInterval(appPoll, 2000); }
 function updateApp() { save(); app.state = "downloading"; toast("Downloading the new app"); try { APP.updateApp(); } catch {} }
 const appLabel = () => (app.state === "downloading" ? "DOWNLOADING..." : app.state === "failed" ? "TRY AGAIN" : "UPDATE");
@@ -1443,6 +1459,65 @@ function drawRec(x, y, w) {
     ? `Real spike recordings: ${realVoices.map((v) => `${v.name} (${v.count} spikes)`).join(", ")}. Data: Adamatzky 2021, Recordings of electrical activity of four species of fungi, Zenodo, CC BY 4.0. Spikes become syllables: fungi make no sound.${realVoices.length < 4 ? " Other voices follow the statistics of Adamatzky 2022." : ""} Press M for music, N for effects.`
     : "Every sound is made from fungal spike trains modelled on Adamatzky 2022, Language of fungi derived from their electrical spiking activity. Fungi make no sound: their electrical spikes become syllables. Press M for music, N for effects.";
   for (const l of wrap(cred, w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
+  return y + 6;
+}
+
+// bonuses: optional. Watch a short ad for one, or own the supporter pack and claim them without ads.
+// Each has the same limits either way. Only the Android app has ads, so the web game has no bonuses.
+const BONUS = [
+  { id: "surge", name: "Growth surge", say: "All production x2 for 30 minutes. Stacks up to 2 hours", left: () => Math.max(0, ((S.surge || 0) - Date.now() - 90 * 60e3) / 1000) },
+  { id: "windfall", name: "Windfall", say: () => `${fmt(windfallAmt())} nutrients right now: 10 minutes of production`, left: () => Math.max(0, ((S.bcd && S.bcd.windfall) || 0) - Date.now()) / 1000 },
+  { id: "dew", name: "Morning dew", say: () => `${dewAmt()} dew for your pets`, left: () => Math.max(0, ((S.bcd && S.bcd.dew) || 0) - Date.now()) / 1000, open: () => tabOpen("pets") },
+];
+const windfallAmt = () => Math.max(baseNps() * 600, clickVal() * 200);
+const dewAmt = () => Math.max(1, Math.ceil(S.fruits / 4));
+const bonusOn = () => appCan("showAd");
+const supporter = () => app.sup;
+const bonusReady = () => BONUS.some((b) => (!b.open || b.open()) && b.left() <= 0) && (app.sup || app.ad);
+const clock = (sec) => { sec = Math.ceil(sec); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), q = sec % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(q).padStart(2, "0")}` : `${m}:${String(q).padStart(2, "0")}`; };
+function grant(id) {
+  const b = BONUS.find((x) => x.id === id);
+  if (!b || b.left() > 0) return;
+  S.bcd = S.bcd || {};
+  if (id === "surge") { S.surge = Math.max(S.surge || 0, Date.now()) + 30 * 60e3; toast("Growth surge: production x2"); }
+  if (id === "windfall") { const v = windfallAmt(); gain(v); S.bcd.windfall = Date.now() + 15 * 60e3; toast(`Windfall: +${fmt(v)}`); }
+  if (id === "dew") { const d = dewAmt(); S.dew += d; S.dewEver += d; S.bcd.dew = Date.now() + 4 * 3600e3; toast(`+${d} dew`); }
+  sfx.perk(); save();
+}
+function claimBonus(b) {
+  if (supporter()) { grant(b.id); return; }
+  if (!APP.adReady()) { toast("No ad ready yet. Try again in a minute"); return; }
+  save(); ui.adFor = b.id; app.ad = false; APP.showAd(b.id);
+}
+window.myceliumAdDone = (id, ok) => {
+  ui.adFor = null;
+  if (id === "pack") { toast("The supporter pack isn't available yet"); return; }
+  if (ok) grant(id); else toast("No bonus: the ad was closed early");
+};
+window.myceliumSupporter = () => { app.sup = true; toast("Thank you for supporting Mycelium!"); sfx.perk(); };
+function drawBonus(x, y, w) {
+  txt("BONUSES", x + 2, y + 2, C.ink, { font: "big" }); y += 15;
+  const sup = supporter();
+  for (const l of wrap(sup ? "Thank you for supporting Mycelium! Claim any bonus whenever it's ready, no ads." : "Always optional. Watch a short ad for a bonus, or get the supporter pack once and claim every bonus without ads.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
+  y += 4;
+  const ready = sup || app.ad;
+  y = cards(BONUS.filter((b) => !b.open || b.open()).map((b) => {
+    const left = b.left(), say = typeof b.say === "function" ? b.say() : b.say;
+    if (left > 0) return { title: b.name, desc: say, foot: `READY IN ${clock(left)}`, footC: C.dim, kind: "off" };
+    if (!ready) return { title: b.name, desc: say, foot: "LOADING AN AD...", footC: C.dim, kind: "off" };
+    return { title: b.name, desc: say, foot: sup ? "CLAIM" : "WATCH AN AD", footC: C.gold, kind: "card", fn: () => claimBonus(b) };
+  }), x, y, w);
+  y += 6;
+  txt("SUPPORTER PACK", x + 2, y, C.ink, { font: "big" }); y += 11;
+  if (sup) { txt("YOURS. THANK YOU!", x + 2, y, C.gold); y += 10; }
+  else {
+    for (const l of wrap("A one-time purchase: every bonus without ads, for good. Google Play keeps it, so it comes back on a new phone.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
+    y += 3;
+    const price = app.price;
+    button(x, y, Math.min(w, 150), 15, price ? `GET IT FOR ${price}` : "COMING SOON", price ? "hot" : "off", price ? () => APP.buyPack() : null);
+    y += 20;
+  }
+  if (appCan("privacyOptions") && APP.privacyOptions()) { button(x, y, Math.min(w, 150), 13, "AD PRIVACY CHOICES", "card", () => APP.showPrivacy()); y += 18; }
   return y + 6;
 }
 
@@ -1562,7 +1637,7 @@ function drawList() {
   clip = r;
   ui.scroll[ui.tab] = Math.max(0, Math.min(ui.scroll[ui.tab], ui.max[ui.tab] ?? 1e9));
   const x = r.x + 4, y0 = r.y + 4 - Math.round(ui.scroll[ui.tab]), w = r.w - 10;
-  const end = !tabOpen(ui.tab) ? drawLocked(x, y0, w) : { grow: drawGrow, ups: drawUps, tree: drawTree, pets: drawPetTab, wilds: drawWilds, fruit: drawFruit, rec: drawRec, set: drawSettings }[ui.tab](x, y0, w);
+  const end = !tabOpen(ui.tab) ? drawLocked(x, y0, w) : { grow: drawGrow, ups: drawUps, tree: drawTree, pets: drawPetTab, wilds: drawWilds, fruit: drawFruit, rec: drawRec, set: drawSettings, bonus: drawBonus }[ui.tab](x, y0, w);
   P = painterFor(liF);
   const ch = end - y0 + 6;
   const mx = (ui.max[ui.tab] = Math.max(0, ch - r.h));
