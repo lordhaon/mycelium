@@ -418,7 +418,7 @@ const PAN = {
   barH: mk({ outline: "#060908", rim: "#5e4630", top: "#3a2717", body: "#2e1f12", low: "#1c130b" }),
 };
 
-const ui = { drawer: 1, tab: "grow", scroll: { grow: 0, ups: 0, tree: 0, pets: 0, wilds: 0, fruit: 0, rec: 0 }, sel: "heart", max: {}, toast: null, dialog: null, confirmFruit: 0, confirmWipe: 0, squish: 0 };
+const ui = { drawer: 1, tab: "grow", scroll: { grow: 0, ups: 0, tree: 0, pets: 0, wilds: 0, fruit: 0, rec: 0, set: 0 }, sel: "heart", max: {}, toast: null, dialog: null, confirmFruit: 0, confirmWipe: 0, squish: 0 };
 function toast(msg) { ui.toast = { msg, t: 2.2 }; }
 function dialog(title, text, delay = 0) { if (delay) ui.later = { title, text, at: Date.now() + delay }; else ui.dialog = { title, text }; }
 
@@ -1044,12 +1044,10 @@ function drawHead() {
   const k = w >= 260 ? 2 : 1;
   txt("MYCELIUM", 6, k === 2 ? 6 : 10, (gx, gy) => (gy < 2 ? GLc[6] : gy < 5 ? GLc[5] : GLc[4]), { font: "big", scale: k, shadow: GLc[1] });
   let bx = 6 + tw("MYCELIUM", "big", k) + 8;
-  for (const [lbl, on, fn] of [["SFX", audio.sfx, () => setSfx(!audio.sfx)], ["MUSIC", audio.music, () => setMusic(!audio.music)]]) {
-    const bw = tw(lbl) + 12;
-    button(bx, 7, bw, 12, lbl, on ? "go" : "card", fn);
-    if (!on) P.line(bx + 3, 13, bx + bw - 4, 13, C.cap);
-    bx += bw + 3;
-  }
+  // settings (sound, save export and import) behind a gear
+  const gh = hit(bx - 2, 5, 16, 16, openSettings), gc = ui.tab === "set" && (L.wide || ui.drawer) ? C.glow : gh ? C.ink : C.dim;
+  gearIcon(P, bx + 6, 13, gc);
+  bx += 18;
   // how many times you have fruited: it is what unlocks the tabs
   const fh = hit(bx + 1, 6, tw(S.fruits) + 14, 14, () => pickTab("fruit"));
   tabIcon(P, "fruit", bx + 6, 13, fh ? C.ink : hex(GOLD[4]));
@@ -1082,6 +1080,11 @@ function drawLocked(x, y, w) {
   P.rect(x + 2, y + 8, w - 4, 3, C.track); P.rect(x + 2, y + 8, Math.round((w - 4) * Math.min(1, S.fruits / need)), 3, GLc[4]);
   return y + 16;
 }
+function gearIcon(p, cx, cy, c) {
+  p.circle(cx, cy, 3.2, c); p.circle(cx, cy, 1.2, C.head);
+  for (const [dx, dy] of [[0, -5], [0, 4], [-5, 0], [4, 0], [-4, -4], [3, -4], [-4, 3], [3, 3]]) p.rect(cx + dx, cy + dy, 2, 2, c);
+}
+function openSettings() { if (ui.tab === "set" && !L.wide && ui.drawer) { setDrawer(0); return; } ui.tab = "set"; if (!L.wide && !ui.drawer) setDrawer(1); }
 function lockIcon(p, cx, cy, c) { p.rect(cx - 3, cy - 1, 7, 6, c); p.rect(cx - 2, cy - 4, 1, 3, c); p.rect(cx + 2, cy - 4, 1, 3, c); p.rect(cx - 1, cy - 5, 3, 1, c); p.px(cx, cy + 1, C.head); p.px(cx, cy + 2, C.head); }
 const TABS = [["grow", "GROW"], ["ups", "UPGRADES"], ["tree", "TREE"], ["wilds", "WILDS"], ["pets", "PETS"], ["fruit", "FRUIT"], ["rec", "RECORD"]];
 const SHORT = { ups: "UPS", rec: "REC", fruit: "FRT" };
@@ -1141,7 +1144,7 @@ function drawIconBar() {
   P.rect(hd.x, hd.y, hd.w, hd.h, C.head); P.rect(hd.x, hd.y, hd.w, 1, hex("#2f4a38"));
   const hv = hit(hd.x, hd.y, hd.w, hd.h, () => setDrawer(ui.drawer ? 0 : 1));
   P.rect(Math.round(hd.w / 2) - 12, hd.y + 3, 24, 3, hv ? C.glow : hex("#3f6a48"));
-  if (!ui.drawer) txt((tabOpen(ui.tab) ? TABS.find((t) => t[0] === ui.tab)[1] : "???"), hd.w - 6, hd.y + 2, C.dim, { align: "right" });
+  if (!ui.drawer) txt((ui.tab === "set" ? "SETTINGS" : tabOpen(ui.tab) ? TABS.find((t) => t[0] === ui.tab)[1] : "???"), hd.w - 6, hd.y + 2, C.dim, { align: "right" });
 }
 
 /* ---------- the tabs ---------- */
@@ -1440,12 +1443,115 @@ function drawRec(x, y, w) {
     ? `Real spike recordings: ${realVoices.map((v) => `${v.name} (${v.count} spikes)`).join(", ")}. Data: Adamatzky 2021, Recordings of electrical activity of four species of fungi, Zenodo, CC BY 4.0. Spikes become syllables: fungi make no sound.${realVoices.length < 4 ? " Other voices follow the statistics of Adamatzky 2022." : ""} Press M for music, N for effects.`
     : "Every sound is made from fungal spike trains modelled on Adamatzky 2022, Language of fungi derived from their electrical spiking activity. Fungi make no sound: their electrical spikes become syllables. Press M for music, N for effects.";
   for (const l of wrap(cred, w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
+  return y + 6;
+}
+
+// settings: sound, moving your save between devices, versions, and starting over
+const SAVE_TAG = "MYCELIUM1:";
+function saveCode() {
+  save();
+  const b = new TextEncoder().encode(JSON.stringify(S));
+  let bin = "";
+  for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  return SAVE_TAG + btoa(bin);
+}
+// a save code (or the plain JSON of a save) back into a save, or null if it isn't one
+function readCode(text) {
+  try {
+    const t = String(text || "").replace(/\s+/g, "");
+    let json = t;
+    if (t.startsWith(SAVE_TAG)) { const bin = atob(t.slice(SAVE_TAG.length)); json = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))); }
+    const d = JSON.parse(json);
+    return d && typeof d === "object" && Array.isArray(d.owned) && typeof d.n === "number" && isFinite(d.n) ? d : null;
+  } catch { return null; }
+}
+const setMsg = (m, bad) => { ui.setMsg = { m, bad, at: Date.now() }; };
+const appCan = (f) => !!(APP && typeof APP[f] === "function");
+function copySave() {
+  const code = saveCode();
+  if (appCan("copyText")) { APP.copyText(code); setMsg("Save copied. Paste it somewhere safe"); return; }
+  navigator.clipboard.writeText(code).then(() => setMsg("Save copied. Paste it somewhere safe"), () => { prompt("Copy your save code:", code); setMsg("Keep that code somewhere safe"); });
+}
+function fileSave() {
+  const code = saveCode(), name = `mycelium-save-${new Date().toISOString().slice(0, 10)}.txt`;
+  if (appCan("saveFile")) { APP.saveFile(name, code); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([code], { type: "text/plain" })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  setMsg(`Saved as ${name}`);
+}
+window.myceliumSaved = (ok) => setMsg(ok ? "Save file written" : "The save file wasn't written", !ok);
+function pasteSave() {
+  if (appCan("pasteText")) { offerImport(APP.pasteText()); return; }
+  navigator.clipboard.readText().then(offerImport, () => { const t = prompt("Paste your save code"); if (t) offerImport(t); });
+}
+function fileLoad() {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".txt,.json,text/plain,application/json";
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) f.text().then(offerImport, () => setMsg("Couldn't read that file", true)); };
+  inp.click();
+}
+// a save to load waits for the player to say yes, since it replaces everything
+function offerImport(text) {
+  const d = readCode(text);
+  if (!d) { setMsg("That isn't a Mycelium save", true); return; }
+  ui.importing = d; ui.scroll.set = 0; setMsg("");
+}
+function doImport() {
+  const d = ui.importing;
+  ui.importing = null;
+  d.last = Date.now();
+  load(d);
+  fight = null; autoNext = null; truffle = null; sceneFx.length = 0; ui.dialog = null;
+  save();
+  setMsg("Save loaded"); toast("Save loaded"); sfx.perk();
+}
+function drawSettings(x, y, w) {
+  const bw = Math.floor((w - 4) / 2);
+  txt("SETTINGS", x + 2, y + 2, C.ink, { font: "big" }); y += 18;
+  if (ui.importing) {
+    const d = ui.importing;
+    plate(x, y, w, 48, "hot");
+    txt("LOAD THIS SAVE?", x + 6, y + 5, WHITE, { font: "big" });
+    txt(cut(`FRUITED ${d.fruits || 0}, ${fmt(d.n)} NUTRIENTS, ${Object.keys(d.perks || {}).length} SKILLS`, w - 12), x + 6, y + 16, WHITE);
+    txt("IT REPLACES ALL YOUR PROGRESS HERE", x + 6, y + 23, C.gold);
+    button(x + 5, y + 31, bw - 6, 13, "LOAD IT", "go", doImport);
+    button(x + bw + 3, y + 31, bw - 6, 13, "CANCEL", "card", () => { ui.importing = null; });
+    y += 54;
+  }
+  txt("SOUND", x + 2, y, C.ink, { font: "big" }); y += 11;
+  button(x, y, bw, 14, audio.sfx ? "EFFECTS ON" : "EFFECTS OFF", audio.sfx ? "go" : "card", () => setSfx(!audio.sfx));
+  button(x + bw + 4, y, bw, 14, audio.music ? "MUSIC ON" : "MUSIC OFF", audio.music ? "go" : "card", () => setMusic(!audio.music));
+  y += 22;
+  txt("YOUR SAVE", x + 2, y, C.ink, { font: "big" }); y += 11;
+  for (const l of wrap("Progress saves on this device. Export it to keep a backup or to carry on somewhere else, then import it there.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
+  y += 3;
+  txt("EXPORT", x + 2, y, C.dim); y += 8;
+  button(x, y, bw, 14, "COPY SAVE CODE", "go", copySave);
+  button(x + bw + 4, y, bw, 14, "SAVE TO FILE", "go", fileSave);
+  y += 19;
+  txt("IMPORT", x + 2, y, C.dim); y += 8;
+  button(x, y, bw, 14, "PASTE SAVE CODE", "card", pasteSave);
+  button(x + bw + 4, y, bw, 14, "LOAD FROM FILE", "card", fileLoad);
+  y += 18;
+  if (ui.setMsg && ui.setMsg.m && Date.now() - ui.setMsg.at < 8000) { for (const l of wrap(ui.setMsg.m, w - 4)) { txt(l, x + 2, y, ui.setMsg.bad ? C.warn : C.glow); y += 7; } }
   y += 6;
+  txt("VERSION", x + 2, y, C.ink, { font: "big" }); y += 11;
+  txt("GAME", x + 2, y, C.dim); txt(gameVer, x + w - 2, y, C.ink, { align: "right" }); y += 9;
+  if (APP) {
+    txt("APP", x + 2, y, C.dim); txt(app.ver || "?", x + w - 2, y, C.ink, { align: "right" }); y += 9;
+    if (app.next) { const busy = app.state === "downloading"; txt(`APP ${app.next} IS OUT`, x + 2, y + 4, C.gold); button(x + w - 90, y, 90, 13, appLabel(), busy ? "off" : "go", busy ? null : updateApp); y += 17; }
+  }
+  y += 6;
+  txt("START OVER", x + 2, y, C.ink, { font: "big" }); y += 11;
   button(x, y, Math.min(w, 150), 15, Date.now() < ui.confirmWipe ? "REALLY? CLICK AGAIN" : "ERASE ALL PROGRESS", "card", () => {
-    if (Date.now() < ui.confirmWipe) { try { localStorage.removeItem(KEY); } catch {} S = fresh(); ui.confirmWipe = 0; sceneFx.length = 0; truffle = null; toast("A fresh start"); }
+    if (Date.now() < ui.confirmWipe) { try { localStorage.removeItem(KEY); } catch {} S = fresh(); ui.confirmWipe = 0; sceneFx.length = 0; truffle = null; fight = null; toast("A fresh start"); }
     else ui.confirmWipe = Date.now() + 4000;
   });
-  return y + 18;
+  y += 20;
+  for (const l of wrap("Export your save first if you might want it back.", w - 4)) { txt(l, x + 2, y, hex("#5e6e58")); y += 7; }
+  return y + 6;
 }
 
 function drawList() {
@@ -1456,7 +1562,7 @@ function drawList() {
   clip = r;
   ui.scroll[ui.tab] = Math.max(0, Math.min(ui.scroll[ui.tab], ui.max[ui.tab] ?? 1e9));
   const x = r.x + 4, y0 = r.y + 4 - Math.round(ui.scroll[ui.tab]), w = r.w - 10;
-  const end = !tabOpen(ui.tab) ? drawLocked(x, y0, w) : { grow: drawGrow, ups: drawUps, tree: drawTree, pets: drawPetTab, wilds: drawWilds, fruit: drawFruit, rec: drawRec }[ui.tab](x, y0, w);
+  const end = !tabOpen(ui.tab) ? drawLocked(x, y0, w) : { grow: drawGrow, ups: drawUps, tree: drawTree, pets: drawPetTab, wilds: drawWilds, fruit: drawFruit, rec: drawRec, set: drawSettings }[ui.tab](x, y0, w);
   P = painterFor(liF);
   const ch = end - y0 + 6;
   const mx = (ui.max[ui.tab] = Math.max(0, ch - r.h));
