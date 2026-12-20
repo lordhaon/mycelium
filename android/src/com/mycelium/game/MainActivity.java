@@ -2,7 +2,12 @@ package com.mycelium.game;
 
 import android.app.Activity;
 import android.app.PendingIntent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
+import android.net.Uri;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.content.pm.PackageInstaller;
 import android.graphics.Color;
 import android.os.Build;
@@ -45,6 +50,9 @@ public class MainActivity extends Activity {
     // a newer APK on GitHub's latest release: its version and download link; state is "", "downloading" or "failed"
     volatile String newApp = "", newAppUrl = "", newAppSha = "", appState = "";
     volatile int lastSession = -1;
+    static final int PICK_FILE = 41, WRITE_FILE = 42;
+    ValueCallback<Uri[]> fileCb;
+    String pendingSave;
 
     File live() { return new File(getFilesDir(), "www"); }
     File next() { return new File(getFilesDir(), "www-next"); }
@@ -76,6 +84,16 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        // lets the game's "load from file" open Android's file picker
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                try { startActivityForResult(params.createIntent(), PICK_FILE); }
+                catch (Exception e) { fileCb = null; return false; }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "MyceliumApp");
         setContentView(web);
         hideBars();
@@ -90,6 +108,24 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String appVersion() { return appVersionName(); }
         @JavascriptInterface public String newApp() { return newApp; }
         @JavascriptInterface public String appState() { return appState; }
+        @JavascriptInterface public void copyText(String t) {
+            runOnUiThread(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Mycelium save", t)));
+        }
+        @JavascriptInterface public String pasteText() {
+            try {
+                ClipData c = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
+                CharSequence t = c != null && c.getItemCount() > 0 ? c.getItemAt(0).coerceToText(MainActivity.this) : null;
+                return t == null ? "" : t.toString();
+            } catch (Exception e) { return ""; }
+        }
+        // Android's "save as" screen, then the save code is written where the player chose
+        @JavascriptInterface public void saveFile(String name, String text) {
+            runOnUiThread(() -> {
+                pendingSave = text;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, name);
+                try { startActivityForResult(i, WRITE_FILE); } catch (Exception e) { pendingSave = null; saved(false); }
+            });
+        }
         @JavascriptInterface public void updateApp() { if (!newApp.isEmpty() && !"downloading".equals(appState)) installApp(); }
     }
 
@@ -158,6 +194,19 @@ public class MainActivity extends Activity {
                 appState = "failed";
             }
         }).start();
+    }
+
+    void saved(boolean ok) { web.evaluateJavascript("window.myceliumSaved && window.myceliumSaved(" + ok + ")", null); }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == PICK_FILE && fileCb != null) { fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data)); fileCb = null; }
+        if (req == WRITE_FILE && pendingSave != null) {
+            String t = pendingSave; pendingSave = null;
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            try (OutputStream o = getContentResolver().openOutputStream(data.getData(), "wt")) { o.write(t.getBytes("UTF-8")); saved(true); }
+            catch (Exception e) { Log.w(TAG, "save file failed: " + e); saved(false); }
+        }
     }
 
     // the installer reports back here: when it needs the player's OK, show its screen
