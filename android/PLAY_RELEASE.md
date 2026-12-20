@@ -70,7 +70,7 @@ It needs Android Studio installed (its JDK and Android SDK). The first build dow
 
 1. **Create the app** with package `com.midnightbitworks.mycelium`. The package is permanent once you upload.
 2. **Play App Signing:** enroll when you first upload, and upload `Mycelium-play.aab` signed with your upload key.
-3. **Store listing:** title (consider something other than plain "Mycelium", which clashes in search with the Mycelium crypto wallet), short and full description, 512×512 icon, 1024×500 feature graphic and phone screenshots (some are in `docs/screenshots`).
+3. **Store listing:** title **Mycelium: Idle** (the ": Idle" keeps it apart from the Mycelium crypto wallet in search), short and full description, 512×512 icon, 1024×500 feature graphic and phone screenshots (some are in `docs/screenshots`).
 4. **Privacy policy URL** (required: the app has ads and purchases).
 5. **Ads declaration:** the app contains ads (optional rewarded ads only).
 6. **Data safety:**
