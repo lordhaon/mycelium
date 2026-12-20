@@ -1390,13 +1390,36 @@ function drawWilds(x, y, w) {
 }
 // which build of the game this is, from game-manifest.json (the Android app updates by it)
 let gameVer = "?";
+// in the Android app: its version, and a newer APK from GitHub's latest release that it can install
+const APP = window.MyceliumApp;
+const app = { ver: "", next: "", state: "", later: false };
+function appPoll() { try { app.ver = APP.appVersion(); app.next = APP.newApp(); app.state = APP.appState(); } catch {} }
+if (APP) { appPoll(); setInterval(appPoll, 2000); }
+function updateApp() { save(); app.state = "downloading"; toast("Downloading the new app"); try { APP.updateApp(); } catch {} }
+const appLabel = () => (app.state === "downloading" ? "DOWNLOADING..." : app.state === "failed" ? "TRY AGAIN" : "UPDATE");
+function drawAppNotice() {
+  if (!app.next || app.later || ui.dialog) return;
+  const bw = Math.min(L.scene.w - 8, 170), x = Math.round(L.scene.x + (L.scene.w - bw) / 2), y = L.scene.y + (fight ? 34 : 4);
+  panel(P, x, y, bw, 30, PAN.bar, { r: 2, a: 0.94 });
+  txt(cut(`APP ${app.next} IS OUT`, bw - 10), x + 5, y + 4, C.gold);
+  txt(cut(app.state === "failed" ? "THE UPDATE DIDN'T FINISH" : `YOU HAVE ${app.ver}`, bw - 10), x + 5, y + 11, C.dim);
+  const busy = app.state === "downloading";
+  button(x + 4, y + 18, bw - 52, 10, appLabel(), busy ? "off" : "go", busy ? null : updateApp);
+  button(x + bw - 44, y + 18, 40, 10, "LATER", "card", () => { app.later = true; });
+}
 fetch("game-manifest.json").then((r) => r.json()).then((m) => { gameVer = m.version.toUpperCase(); }).catch(() => {});
 function drawRec(x, y, w) {
   txt("THIS NETWORK", x + 2, y + 2, C.ink, { font: "big" }); y += 13;
-  const st = [["Nutrients ever", fmt(S.life)], ["This run", fmt(S.run)], ["Best per second", fmt(S.best)], ["Growth owned", total()], ["Absorbs", S.clicks], ["Truffles found", S.truffles], ["Times fruited", S.fruits], ["Spores earned", S.ever], ["Dew gathered", S.dewEver], ["Pets petted", S.petted], ["Challenges won", chWins()], ["Pests beaten", W().kills], ["Run length", time((Date.now() - S.runBorn) / 1000)], ["Network age", time((Date.now() - S.born) / 1000)], ["Game version", gameVer]];
+  const st = [["Nutrients ever", fmt(S.life)], ["This run", fmt(S.run)], ["Best per second", fmt(S.best)], ["Growth owned", total()], ["Absorbs", S.clicks], ["Truffles found", S.truffles], ["Times fruited", S.fruits], ["Spores earned", S.ever], ["Dew gathered", S.dewEver], ["Pets petted", S.petted], ["Challenges won", chWins()], ["Pests beaten", W().kills], ["Run length", time((Date.now() - S.runBorn) / 1000)], ["Network age", time((Date.now() - S.born) / 1000)], ["Game version", gameVer], ...(APP ? [["App version", app.ver || "?"]] : [])];
   const cols = w >= 230 ? 2 : 1, cw = Math.floor(w / cols);
   st.forEach(([a, b], i) => { const cx = x + (i % cols) * cw, cy = y + Math.floor(i / cols) * 9; txt(a, cx + 2, cy, C.dim); txt(b, cx + cw - 6, cy, C.ink, { align: "right" }); });
   y += Math.ceil(st.length / cols) * 9 + 6;
+  if (app.next) {
+    const busy = app.state === "downloading";
+    txt(`APP ${app.next} IS OUT`, x + 2, y + 4, C.gold);
+    button(x + w - 90, y, 90, 13, appLabel(), busy ? "off" : "go", busy ? null : updateApp);
+    y += 19;
+  }
   txt(`ACHIEVEMENTS ${achCount()}/${ACH.length}`, x + 2, y, C.ink, { font: "big" });
   txt("+1% EACH", x + w - 2, y + 1, C.glow, { align: "right" }); y += 12;
   let px = x;
@@ -1449,6 +1472,7 @@ function drawOverlay(dt) {
   drawBelt();
   drawChalBanner();
   drawFightBanner();
+  drawAppNotice();
   if (ui.toast) {
     ui.toast.t -= dt;
     if (ui.toast.t <= 0) ui.toast = null;
