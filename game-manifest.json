@@ -1,10 +1,10 @@
 {
- "version": "d4b272c6291c",
+ "version": "9ef5d453461c",
  "minApp": 2,
  "files": {
   "game.js": {
-   "sha": "862571319772ff83176a978d3f619267866a10989867a52cd1ee06a28df781e7",
-   "size": 125225
+   "sha": "5584b00bf1ab8082d090852e60164ac7d31332df7279a7b32b2a012c57938746",
+   "size": 125552
   },
   "index.html": {
    "sha": "c52aade83f54e67e93ec58467d8c3a5d6efa23778ac1be6b57e600832b05850c",

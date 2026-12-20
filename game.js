@@ -186,7 +186,10 @@ const rr = () => (inCh("hungry") ? 1.25 : won("hungry") ? 1.16 : R);
 // the oldest kinds of growth wait until you beat a boss in the wilds
 const TIERBOSS = { 5: 0, 6: 1, 7: 2 };
 const tierBoss = (i) => (TIERBOSS[i] === undefined || trophy(ZONES[TIERBOSS[i]].boss.id) ? null : ZONES[TIERBOSS[i]].boss);
-const canBuy = (i) => !(inCh("lone") && i >= 4) && !tierBoss(i);
+// past the fairy ring, each kind of growth needs one more fruiting
+const tierFruits = (i) => Math.max(0, i - 3);
+const tierLocked = (i) => S.fruits < tierFruits(i) || !!tierBoss(i);
+const canBuy = (i) => !(inCh("lone") && i >= 4) && !tierLocked(i);
 const chProg = () => { const c = CH.find((x) => x.id === S.chal); return c ? Math.min(1, Math.log10(S.run + 1) / Math.log10(c.goal)) : 0; };
 const toolCost = (t, lv = S.tools[t.id] || 0) => t.cost * 20 ** lv;
 
@@ -1176,10 +1179,10 @@ function drawGrow(x, y, w) {
   for (const t of vis) {
     const k = amount(t.i), c = costOf(t.i, k), o = S.owned[t.i], per = t.prod * tierMul(t.i) * g;
     const bw = Math.min(62, Math.max(48, tw(fmt(c), "big") + 12)), rh = 36, tx = x + 28, room = w - bw - 38;
-    if (tierBoss(t.i)) {
+    if (tierLocked(t.i)) {
       plate(x, y, w, rh - 2, "off"); P.rect(x + 3, y + 3, 22, 28, hex("#111a15")); lockIcon(P, x + 14, y + 17, hex("#4a5a50"));
       txt("???", tx, y + 4, C.dim, { font: "big" });
-      txt(cut(tabOpen("wilds") ? `BEAT THE ${tierBoss(t.i).name.toUpperCase()} TO UNLOCK` : "KEEP FRUITING", room + bw), tx, y + 16, C.warn);
+      txt(cut(S.fruits < tierFruits(t.i) ? `FRUIT ${tierFruits(t.i)} TIME${tierFruits(t.i) > 1 ? "S" : ""} TO UNLOCK` : tabOpen("wilds") ? `BEAT THE ${tierBoss(t.i).name.toUpperCase()} TO UNLOCK` : "KEEP FRUITING", room + bw), tx, y + 16, C.warn);
       y += rh; continue;
     }
     plate(x, y, w, rh - 2, "card");
@@ -1201,7 +1204,7 @@ function drawGrow(x, y, w) {
     txt(tierBoss(t.i) ? "LOCKED" : `BUY ${k}`, x + w - bw / 2 - 4, y + 18, on ? hex("#2b4a0a") : hex("#5e6e58"), { align: "center" });
     y += rh;
   }
-  if (T[vis.length]) { plate(x, y, w, 24, "off"); toad(P, x + 14, y + 19, 5, SIL, 0, 0, 69); txt("SOMETHING DEEPER...", x + 28, y + 6, C.dim); txt("OWN YOUR LAST TIER TO FIND IT", x + 28, y + 13, hex("#5e6e58")); y += 26; }
+  if (T[vis.length] && !tierLocked(vis.length - 1)) { plate(x, y, w, 24, "off"); toad(P, x + 14, y + 19, 5, SIL, 0, 0, 69); txt("SOMETHING DEEPER...", x + 28, y + 6, C.dim); txt("OWN YOUR LAST TIER TO FIND IT", x + 28, y + 13, hex("#5e6e58")); y += 26; }
   return y;
 }
 function drawUps(x, y, w) {
