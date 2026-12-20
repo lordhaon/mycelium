@@ -1047,6 +1047,10 @@ function drawHead() {
     if (!on) P.line(bx + 3, 13, bx + bw - 4, 13, C.cap);
     bx += bw + 3;
   }
+  // how many times you have fruited: it is what unlocks the tabs
+  const fh = hit(bx + 1, 6, tw(S.fruits) + 14, 14, () => pickTab("fruit"));
+  tabIcon(P, "fruit", bx + 6, 13, fh ? C.ink : hex(GOLD[4]));
+  txt(S.fruits, bx + 12, 10, hex(GOLD[5]));
   txt(fmt(S.n), w - 6, 3, C.ink, { font: "big", scale: 2, align: "right", shadow: hex("#1f3328") });
   txt(fmt(nps()) + " A SECOND", w - 6, 19, C.dim, { align: "right" });
 }
@@ -1061,8 +1065,8 @@ function drawBar() {
   if (now < S.fxBel) b.push(`BELLOWS ${Math.ceil((S.fxBel - now) / 1000)}S`);
   if (b.length) txt(b.join("  "), r.x + r.w / 2, r.y + 6, C.gold, { align: "center" });
 }
-const LOCK = { tree: 1, wilds: 3, pets: 5 };
-const tabOpen = (id) => !LOCK[id] || S.fruits >= LOCK[id] || (id === "tree" && Object.keys(S.perks).length > 0) || (id === "pets" && Object.keys(S.pets).length > 0) || (id === "wilds" && W().chitinEver > 0);
+const LOCK = { ups: 1, tree: 1, wilds: 3, pets: 5 };
+const tabOpen = (id) => !LOCK[id] || S.fruits >= LOCK[id] || (id === "ups" && Object.keys(S.tools).length > 0) || (id === "tree" && Object.keys(S.perks).length > 0) || (id === "pets" && Object.keys(S.pets).length > 0) || (id === "wilds" && W().chitinEver > 0);
 // a locked tab shows nothing of what is inside, only how many fruitings it takes
 function drawLocked(x, y, w) {
   const need = LOCK[ui.tab];
@@ -1232,9 +1236,13 @@ function drawFruit(x, y, w) {
   for (const l of wrap(info, w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
   y += 4;
   button(x, y, w, 20, Date.now() < ui.confirmFruit ? "SURE? CLICK AGAIN" : "FRUIT NOW", g ? "hot" : "off", g ? fruit : null, "big"); y += 26;
+  const nextLock = Object.entries(LOCK).filter(([id, n]) => !tabOpen(id)).sort((a, b) => a[1] - b[1])[0];
+  txt(`FRUITED ${S.fruits} TIME${S.fruits === 1 ? "" : "S"}`, x + 2, y - 3, hex(GOLD[5]));
+  if (nextLock) txt(`NEXT UNLOCK AT ${nextLock[1]}`, x + w - 2, y - 3, C.dim, { align: "right" });
+  y += 8;
   if (g) { txt(`+${fmt(d)} DEW${tabOpen("pets") ? " FOR PETS" : ""}`, x + 2, y - 3, DEWC); y += 6; }
   txt(`SPORES TO SPEND: ${fmt(S.spores)}`, x + 2, y, C.ink, { font: "big" }); y += 11;
-  for (const l of wrap("Spend spores on skills in the spore tree. Spending keeps their bonus, and skills last through every run.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
+  if (tabOpen("tree")) for (const l of wrap("Spend spores on skills in the spore tree. Spending keeps their bonus, and skills last through every run.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
   y += 3;
   if (tabOpen("tree")) button(x, y, Math.min(w, 150), 15, "OPEN THE SPORE TREE", "go", () => { ui.tab = "tree"; });
   y += 24;
@@ -1571,7 +1579,7 @@ function drawSide() {
   // tools
   const have = TOOLS.filter((tl) => S.tools[tl.id]);
   y += 3; y = sideHead(x, y, w, "TOOLS");
-  if (!have.length) { for (const l of wrap("Craft tools in the upgrades tab", w)) { txt(l, x, y, hex("#5e6e58")); y += 7; } y += 2; }
+  if (!have.length) { for (const l of wrap(tabOpen("ups") ? "Craft tools in the upgrades tab" : "???", w)) { txt(l, x, y, hex("#5e6e58")); y += 7; } y += 2; }
   for (const tl of have) {
     const left = toolLeft(tl, now), ready = left <= 0, hv = hit(x - 2, y - 1, w + 4, 20, () => useTool(tl));
     panel(P, x - 2, y - 1, w + 4, 20, ready ? (hv ? PAN.cardH : PAN.card) : PAN.off, { r: 2 });
