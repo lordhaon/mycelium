@@ -1404,8 +1404,11 @@ function drawAppNotice() {
   txt(cut(`APP ${app.next} IS OUT`, bw - 10), x + 5, y + 4, C.gold);
   txt(cut(app.state === "failed" ? "THE UPDATE DIDN'T FINISH" : `YOU HAVE ${app.ver}`, bw - 10), x + 5, y + 11, C.dim);
   const busy = app.state === "downloading";
+  // buttons over the scene must be marked, or a tap there absorbs instead
+  const n0 = hits.length;
   button(x + 4, y + 18, bw - 52, 10, appLabel(), busy ? "off" : "go", busy ? null : updateApp);
   button(x + bw - 44, y + 18, 40, 10, "LATER", "card", () => { app.later = true; });
+  for (let k = n0; k < hits.length; k++) hits[k].tool = true;
 }
 fetch("game-manifest.json").then((r) => r.json()).then((m) => { gameVer = m.version.toUpperCase(); }).catch(() => {});
 function drawRec(x, y, w) {
