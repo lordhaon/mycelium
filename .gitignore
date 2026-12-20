@@ -5,3 +5,6 @@ android/shot*.png
 v1/
 __pycache__/
 android/*.idsig
+android/www-assets/
+android/.gradle/
+android/local.properties

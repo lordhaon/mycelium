@@ -34,6 +34,29 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Iterator;
+import com.android.billingclient.api.AcknowledgePurchaseParams;
+import com.android.billingclient.api.BillingClient;
+import com.android.billingclient.api.BillingClientStateListener;
+import com.android.billingclient.api.BillingFlowParams;
+import com.android.billingclient.api.BillingResult;
+import com.android.billingclient.api.PendingPurchasesParams;
+import com.android.billingclient.api.ProductDetails;
+import com.android.billingclient.api.Purchase;
+import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryPurchasesParams;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.ump.ConsentInformation;
+import com.google.android.ump.ConsentRequestParameters;
+import com.google.android.ump.UserMessagingPlatform;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -52,6 +75,17 @@ public class MainActivity extends Activity {
     volatile int lastSession = -1;
     static final int PICK_FILE = 41, WRITE_FILE = 42;
     ValueCallback<Uri[]> fileCb;
+    // optional rewarded ads (Google's test unit until the real AdMob unit is set) and the one-time supporter pack,
+    // which gives every ad bonus without the ad
+    static final String AD_UNIT = "ca-app-pub-3940256099942544/5224354917";
+    static final String PACK = "supporter_pack";
+    volatile RewardedAd rewarded;
+    volatile boolean adLoading, supporter;
+    volatile String packPrice = "";
+    final AtomicBoolean adsStarted = new AtomicBoolean();
+    ConsentInformation consent;
+    BillingClient billing;
+    volatile ProductDetails packDetails;
     String pendingSave;
 
     File live() { return new File(getFilesDir(), "www"); }
@@ -101,6 +135,87 @@ public class MainActivity extends Activity {
         if (updated) Toast.makeText(this, "Mycelium updated to version " + version(), Toast.LENGTH_SHORT).show();
         checkForUpdate();
         checkForApp();
+        startAds();
+        startBilling();
+    }
+
+    void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
+
+    // ---- ads: ask for consent where the law needs it, then keep one rewarded ad loaded ----
+    void startAds() {
+        consent = UserMessagingPlatform.getConsentInformation(this);
+        consent.requestConsentInfoUpdate(this, new ConsentRequestParameters.Builder().build(),
+            () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, err -> {
+                if (err != null) Log.w(TAG, "consent form: " + err.getMessage());
+                if (consent.canRequestAds()) initAds();
+            }),
+            // the consent service can't be reached, or isn't set up for this AdMob app yet (as with Google's test ID):
+            // ads still load, and Google limits them where consent is needed
+            err -> { Log.w(TAG, "consent: " + err.getMessage()); initAds(); });
+        if (consent.canRequestAds()) initAds();
+    }
+    void initAds() {
+        if (!adsStarted.compareAndSet(false, true)) return;
+        new Thread(() -> MobileAds.initialize(this, st -> runOnUiThread(this::loadAd))).start();
+    }
+    void loadAd() {
+        if (rewarded != null || adLoading || supporter) return;
+        adLoading = true;
+        RewardedAd.load(this, AD_UNIT, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+            @Override public void onAdLoaded(RewardedAd ad) { rewarded = ad; adLoading = false; Log.i(TAG, "ad ready"); }
+            @Override public void onAdFailedToLoad(LoadAdError e) { adLoading = false; Log.w(TAG, "ad failed to load: " + e.getMessage()); web.postDelayed(MainActivity.this::loadAd, 60000); }
+        });
+    }
+    // the game hears back once the ad closes: rewarded only if it was watched to the end
+    void showAd(String kind) {
+        RewardedAd ad = rewarded;
+        if (ad == null) { loadAd(); js("window.myceliumAdDone && window.myceliumAdDone('" + kind + "', false)"); return; }
+        rewarded = null;
+        final boolean[] earned = { false };
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override public void onAdDismissedFullScreenContent() { hideBars(); js("window.myceliumAdDone && window.myceliumAdDone('" + kind + "', " + earned[0] + ")"); loadAd(); }
+            @Override public void onAdFailedToShowFullScreenContent(AdError e) { Log.w(TAG, "ad failed to show: " + e.getMessage()); js("window.myceliumAdDone && window.myceliumAdDone('" + kind + "', false)"); loadAd(); }
+        });
+        ad.show(this, reward -> earned[0] = true);
+    }
+
+    // ---- the supporter pack: a one-time Google Play purchase, remembered by Google ----
+    void startBilling() {
+        billing = BillingClient.newBuilder(this)
+            .setListener((res, purchases) -> {
+                if (res.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) for (Purchase pu : purchases) owned(pu);
+                else if (res.getResponseCode() != BillingClient.BillingResponseCode.USER_CANCELED) Log.w(TAG, "purchase: " + res.getDebugMessage());
+            })
+            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+            .build();
+        billing.startConnection(new BillingClientStateListener() {
+            @Override public void onBillingSetupFinished(BillingResult r) {
+                if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { Log.w(TAG, "billing unavailable: " + r.getDebugMessage()); return; }
+                billing.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
+                    (r2, list) -> { for (Purchase pu : list) owned(pu); });
+                QueryProductDetailsParams q = QueryProductDetailsParams.newBuilder().setProductList(Collections.singletonList(
+                    QueryProductDetailsParams.Product.newBuilder().setProductId(PACK).setProductType(BillingClient.ProductType.INAPP).build())).build();
+                billing.queryProductDetailsAsync(q, (r3, list) -> {
+                    if (list != null && !list.isEmpty() && list.get(0).getOneTimePurchaseOfferDetails() != null) {
+                        packDetails = list.get(0); packPrice = packDetails.getOneTimePurchaseOfferDetails().getFormattedPrice();
+                        Log.i(TAG, "supporter pack " + packPrice);
+                    } else Log.i(TAG, "supporter pack not set up in Play Console yet");
+                });
+            }
+            @Override public void onBillingServiceDisconnected() { }
+        });
+    }
+    void owned(Purchase pu) {
+        if (!pu.getProducts().contains(PACK) || pu.getPurchaseState() != Purchase.PurchaseState.PURCHASED) return;
+        if (!pu.isAcknowledged()) billing.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(pu.getPurchaseToken()).build(), r -> { });
+        if (!supporter) { supporter = true; Log.i(TAG, "supporter"); js("window.myceliumSupporter && window.myceliumSupporter()"); }
+    }
+    void buyPack() {
+        runOnUiThread(() -> {
+            if (billing == null || packDetails == null) { js("window.myceliumAdDone && window.myceliumAdDone('pack', false)"); return; }
+            billing.launchBillingFlow(this, BillingFlowParams.newBuilder().setProductDetailsParamsList(Collections.singletonList(
+                BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(packDetails).build())).build());
+        });
     }
 
     // what the game page can ask the app: its version, whether a newer APK is out, and to install it
@@ -126,6 +241,13 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(i, WRITE_FILE); } catch (Exception e) { pendingSave = null; saved(false); }
             });
         }
+        @JavascriptInterface public boolean adReady() { return rewarded != null; }
+        @JavascriptInterface public void showAd(String kind) { if (kind.matches("[a-z]{1,12}")) runOnUiThread(() -> showAd(kind)); }
+        @JavascriptInterface public boolean supporter() { return supporter; }
+        @JavascriptInterface public String packPrice() { return packPrice; }
+        @JavascriptInterface public void buyPack() { MainActivity.this.buyPack(); }
+        @JavascriptInterface public boolean privacyOptions() { return consent != null && consent.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED; }
+        @JavascriptInterface public void showPrivacy() { runOnUiThread(() -> UserMessagingPlatform.showPrivacyOptionsForm(MainActivity.this, err -> { })); }
         @JavascriptInterface public void updateApp() { if (!newApp.isEmpty() && !"downloading".equals(appState)) installApp(); }
     }
 
@@ -370,6 +492,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
+    @Override protected void onDestroy() { if (billing != null) billing.endConnection(); super.onDestroy(); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
