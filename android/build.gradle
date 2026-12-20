@@ -10,12 +10,13 @@ def propsFile = file('keystore.properties')
 if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
 def prop = { String k -> (props.getProperty(k) ?: System.getenv(k))?.trim() ?: null }
 
-// Google's public test IDs: debug builds always use these, and release builds fall back to them (with a warning)
+// Google's public test IDs. The real AdMob IDs (registered for the Play package) go only into the play release build;
+// debug builds and the GitHub build always use these test IDs, and a play release without real IDs falls back to them with a warning.
 def TEST_ADMOB_APP = 'ca-app-pub-3940256099942544~3347511713'
 def TEST_ADMOB_REWARDED = 'ca-app-pub-3940256099942544/5224354917'
 def admobApp = prop('ADMOB_APP_ID'), admobRewarded = prop('ADMOB_REWARDED_UNIT')
-def wantsRelease = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
-if (wantsRelease && (!admobApp || !admobRewarded)) logger.warn('WARNING: ADMOB_APP_ID / ADMOB_REWARDED_UNIT not set: this release build uses Google\'s TEST ads.')
+def wantsPlayRelease = gradle.startParameter.taskNames.any { it.toLowerCase().contains('playrelease') }
+if (wantsPlayRelease && (!admobApp || !admobRewarded)) logger.warn('WARNING: ADMOB_APP_ID / ADMOB_REWARDED_UNIT not set: this release build uses Google\'s TEST ads.')
 
 android {
     namespace 'com.mycelium.game'
@@ -62,15 +63,7 @@ android {
     }
 
     buildTypes {
-        debug {
-            manifestPlaceholders = [admobAppId: TEST_ADMOB_APP]
-            buildConfigField 'String', 'ADMOB_REWARDED_UNIT', "\"${TEST_ADMOB_REWARDED}\""
-        }
-        release {
-            minifyEnabled false
-            manifestPlaceholders = [admobAppId: admobApp ?: TEST_ADMOB_APP]
-            buildConfigField 'String', 'ADMOB_REWARDED_UNIT', "\"${admobRewarded ?: TEST_ADMOB_REWARDED}\""
-        }
+        release { minifyEnabled false }
     }
 
     sourceSets {
@@ -90,6 +83,15 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
     lint { checkReleaseBuilds false; abortOnError false }
+}
+
+// which AdMob IDs each build gets: real ones only in the play release
+androidComponents {
+    onVariants(selector().all()) { v ->
+        def real = v.flavorName == 'play' && v.buildType == 'release' && admobApp && admobRewarded
+        v.manifestPlaceholders.put('admobAppId', real ? admobApp : TEST_ADMOB_APP)
+        v.buildConfigFields.put('ADMOB_REWARDED_UNIT', new com.android.build.api.variant.BuildConfigField('String', '"' + (real ? admobRewarded : TEST_ADMOB_REWARDED) + '"', null))
+    }
 }
 
 dependencies {

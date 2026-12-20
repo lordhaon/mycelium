@@ -51,7 +51,7 @@ ADMOB_REWARDED_UNIT=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
 ```
 
 - Debug builds always use Google's test ads.
-- Release builds use your IDs. If they're missing, the build warns and falls back to test ads, which earn nothing. Don't upload to Play like that.
+- Only the **play release** build uses your IDs (they are registered to the Play package). The GitHub APK always shows test ads. If the IDs are missing, a play release build warns and falls back to test ads, which earn nothing. Don't upload to Play like that.
 - Don't tap your own real ads. Test on debug builds, or add your phone as a test device in AdMob.
 
 ## 4. Build
