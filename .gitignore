@@ -8,3 +8,6 @@ android/*.idsig
 android/www-assets/
 android/.gradle/
 android/local.properties
+android/keystore.properties
+android/*.jks
+android/*.aab

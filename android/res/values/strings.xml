@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the app's name under its icon; a working title, easy to change here -->
+    <string name="app_name">Mycelium</string>
+</resources>

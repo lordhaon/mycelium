@@ -1,29 +1,91 @@
-// The Android app around the game. The game's own files are copied in as assets by build.sh (see www-assets).
+// The Android app around the game, in two flavors:
+//   github: the sideload APK on GitHub Releases (com.mycelium.game). It installs newer APKs itself.
+//   play:   the Google Play bundle (com.midnightbitworks.mycelium). No self-update: Play updates it.
+// The game's own files are copied in as assets by build.sh (see www-assets).
+// Signing keys and real AdMob IDs come from keystore.properties (not in git) or environment variables.
 plugins { id 'com.android.application' version '8.10.0' }
+
+def props = new Properties()
+def propsFile = file('keystore.properties')
+if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
+def prop = { String k -> (props.getProperty(k) ?: System.getenv(k))?.trim() ?: null }
+
+// Google's public test IDs: debug builds always use these, and release builds fall back to them (with a warning)
+def TEST_ADMOB_APP = 'ca-app-pub-3940256099942544~3347511713'
+def TEST_ADMOB_REWARDED = 'ca-app-pub-3940256099942544/5224354917'
+def admobApp = prop('ADMOB_APP_ID'), admobRewarded = prop('ADMOB_REWARDED_UNIT')
+def wantsRelease = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+if (wantsRelease && (!admobApp || !admobRewarded)) logger.warn('WARNING: ADMOB_APP_ID / ADMOB_REWARDED_UNIT not set: this release build uses Google\'s TEST ads.')
 
 android {
     namespace 'com.mycelium.game'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
-        applicationId 'com.mycelium.game'
         minSdk 24
-        targetSdk 35
-        versionCode 9
-        versionName '0.1.5'
+        targetSdk 36
     }
-    // the same key as every earlier APK, so updates install over the old app and keep the save
+    buildFeatures { buildConfig true }
+
     signingConfigs {
-        release { storeFile file('mycelium.keystore'); storePassword 'mycelium'; keyAlias 'mycelium'; keyPassword 'mycelium' }
+        // the key every GitHub APK has been signed with, so sideload updates keep installing over the old app
+        github {
+            if (prop('GITHUB_STORE_FILE')) {
+                storeFile file(prop('GITHUB_STORE_FILE')); storePassword prop('GITHUB_STORE_PASSWORD')
+                keyAlias prop('GITHUB_KEY_ALIAS'); keyPassword prop('GITHUB_KEY_PASSWORD')
+            }
+        }
+        // the Play upload key (Play App Signing re-signs for users)
+        play {
+            if (prop('PLAY_STORE_FILE')) {
+                storeFile file(prop('PLAY_STORE_FILE')); storePassword prop('PLAY_STORE_PASSWORD')
+                keyAlias prop('PLAY_KEY_ALIAS'); keyPassword prop('PLAY_KEY_PASSWORD')
+            }
+        }
     }
+
+    flavorDimensions 'store'
+    productFlavors {
+        github {
+            dimension 'store'
+            applicationId 'com.mycelium.game'
+            versionCode 9
+            versionName '0.1.5'
+            if (prop('GITHUB_STORE_FILE')) signingConfig signingConfigs.github
+        }
+        play {
+            dimension 'store'
+            applicationId 'com.midnightbitworks.mycelium'
+            versionCode 20
+            versionName '0.2.0'
+            if (prop('PLAY_STORE_FILE')) signingConfig signingConfigs.play
+        }
+    }
+
     buildTypes {
-        release { signingConfig signingConfigs.release; minifyEnabled false }
+        debug {
+            manifestPlaceholders = [admobAppId: TEST_ADMOB_APP]
+            buildConfigField 'String', 'ADMOB_REWARDED_UNIT', "\"${TEST_ADMOB_REWARDED}\""
+        }
+        release {
+            minifyEnabled false
+            manifestPlaceholders = [admobAppId: admobApp ?: TEST_ADMOB_APP]
+            buildConfigField 'String', 'ADMOB_REWARDED_UNIT', "\"${admobRewarded ?: TEST_ADMOB_REWARDED}\""
+        }
     }
+
     sourceSets {
         main {
             manifest.srcFile 'AndroidManifest.xml'
             java.srcDirs = ['src']
             res.srcDirs = ['res']
             assets.srcDirs = ['www-assets']
+        }
+        github {
+            manifest.srcFile 'flavors/github/AndroidManifest.xml'
+            java.srcDirs = ['flavors/github/java']
+        }
+        play {
+            java.srcDirs = ['flavors/play/java']
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
@@ -33,5 +95,5 @@ android {
 dependencies {
     implementation 'com.google.android.gms:play-services-ads:24.4.0'
     implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
-    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.android.billingclient:billing:8.0.0'
 }
