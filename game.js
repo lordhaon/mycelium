@@ -120,11 +120,11 @@ const TOOL_MAX = 5;
 // Pets: forest friends adopted with dew once you have fruited enough times. They live in the scene.
 const PET_MAX = 5;
 const PETS = [
-  { id: "snail", name: "Moss snail", fruits: 3, cost: 3, say: (l) => `Absorbs for you ${[0, 0.5, 0.75, 1, 1.5, 2][l]} times a second`, up: "Absorbs more often" },
-  { id: "beetle", name: "Dung beetle", fruits: 4, cost: 6, say: (l) => `All production x${(1 + 0.25 * l).toFixed(2)}`, up: "+0.25 production" },
-  { id: "firefly", name: "Firefly", fruits: 5, cost: 10, say: (l) => `Truffles stay ${(1.5 + 0.5 * l).toFixed(1)}x as long and show up ${10 + 10 * l}% more often`, up: "Truffles stay longer, show up more" },
-  { id: "mole", name: "Star mole", fruits: 7, cost: 20, say: (l) => `Digs up ${1 + (l - 1) * 0.5} minutes of production every ${50 - 5 * l} seconds`, up: "Digs more, more often" },
-  { id: "frog", name: "Tree frog", fruits: 10, cost: 35, say: (l) => `Absorbing is ${2 + l} times as strong`, up: "+1x absorbing" },
+  { id: "snail", name: "Moss snail", fruits: 5, cost: 3, say: (l) => `Absorbs for you ${[0, 0.5, 0.75, 1, 1.5, 2][l]} times a second`, up: "Absorbs more often" },
+  { id: "beetle", name: "Dung beetle", fruits: 6, cost: 6, say: (l) => `All production x${(1 + 0.25 * l).toFixed(2)}`, up: "+0.25 production" },
+  { id: "firefly", name: "Firefly", fruits: 7, cost: 10, say: (l) => `Truffles stay ${(1.5 + 0.5 * l).toFixed(1)}x as long and show up ${10 + 10 * l}% more often`, up: "Truffles stay longer, show up more" },
+  { id: "mole", name: "Star mole", fruits: 9, cost: 20, say: (l) => `Digs up ${1 + (l - 1) * 0.5} minutes of production every ${50 - 5 * l} seconds`, up: "Digs more, more often" },
+  { id: "frog", name: "Tree frog", fruits: 11, cost: 35, say: (l) => `Absorbing is ${2 + l} times as strong`, up: "+1x absorbing" },
   { id: "owl", name: "Night owl", fruits: 14, cost: 60, say: (l) => `Time away counts ${5 * l}% more, for up to ${2 * l} hours longer`, up: "+5% and +2 hours away" },
   { id: "fox", name: "Truffle fox", fruits: 20, cost: 120, say: (l) => `Fetches every truffle for you; fetched feasts and frenzies last ${100 + 25 * (l - 1)}% as long`, up: "Fetched boosts last 25% longer" },
 ];
@@ -322,7 +322,7 @@ function fruit() {
   const was = S.chal;
   reset(g);
   fx.fruit();
-  dialog(was ? "Challenge given up" : "The forest takes your spores", `${was ? "Fruiting ended the challenge. " : ""}You scattered ${g} spore${g > 1 ? "s" : ""}${d ? ` and gathered ${d} dew for your pets` : ""}. All production is now x${sporeMul().toFixed(1)}. Spend spores in the TREE tab.`, 2900);
+  dialog(was ? "Challenge given up" : "The forest takes your spores", `${was ? "Fruiting ended the challenge. " : ""}You scattered ${g} spore${g > 1 ? "s" : ""}${d ? ` and gathered ${d} dew${tabOpen("pets") ? " for your pets" : ""}` : ""}. All production is now x${sporeMul().toFixed(1)}. Spend spores in the TREE tab.`, 2900);
 }
 function reset(g) {
   const d = g ? dewGain() : 0;
@@ -1061,22 +1061,22 @@ function drawBar() {
   if (now < S.fxBel) b.push(`BELLOWS ${Math.ceil((S.fxBel - now) / 1000)}S`);
   if (b.length) txt(b.join("  "), r.x + r.w / 2, r.y + 6, C.gold, { align: "center" });
 }
-const LOCK = { tree: 1, pets: 3, wilds: 5 };
+const LOCK = { tree: 1, wilds: 3, pets: 5 };
 const tabOpen = (id) => !LOCK[id] || S.fruits >= LOCK[id] || (id === "tree" && Object.keys(S.perks).length > 0) || (id === "pets" && Object.keys(S.pets).length > 0) || (id === "wilds" && W().chitinEver > 0);
-const LOCKSAY = { tree: ["THE SPORE TREE", "Fruit once to open the spore tree: permanent skills bought with spores."], pets: ["PETS", "Fruit 3 times to meet your first forest friend. Every fruiting gathers dew to adopt and raise them."], wilds: ["THE WILDS", "Fruit 5 times and the pests start to notice you. Fight waves and bosses for chitin, gear and trophies. Bosses open the oldest kinds of growth."] };
+// a locked tab shows nothing of what is inside, only how many fruitings it takes
 function drawLocked(x, y, w) {
-  const [title, say] = LOCKSAY[ui.tab], need = LOCK[ui.tab];
-  txt(title, x + 2, y + 2, C.ink, { font: "big" }); y += 16;
-  plate(x, y, w, 40, "off");
-  lockIcon(P, x + 14, y + 16, C.dim);
-  wrap(say, w - 34).slice(0, 4).forEach((l, i) => txt(l, x + 28, y + 5 + i * 7, C.dim));
-  y += 44;
+  const need = LOCK[ui.tab];
+  txt("???", x + 2, y + 2, C.dim, { font: "big" }); y += 16;
+  plate(x, y, w, 26, "off");
+  lockIcon(P, x + 14, y + 13, C.dim);
+  txt(`FRUIT ${need} TIME${need > 1 ? "S" : ""} TO UNLOCK`, x + 28, y + 10, C.dim);
+  y += 30;
   txt(`FRUITED ${S.fruits} OF ${need}`, x + 2, y, C.glow);
   P.rect(x + 2, y + 8, w - 4, 3, C.track); P.rect(x + 2, y + 8, Math.round((w - 4) * Math.min(1, S.fruits / need)), 3, GLc[4]);
   return y + 16;
 }
 function lockIcon(p, cx, cy, c) { p.rect(cx - 3, cy - 1, 7, 6, c); p.rect(cx - 2, cy - 4, 1, 3, c); p.rect(cx + 2, cy - 4, 1, 3, c); p.rect(cx - 1, cy - 5, 3, 1, c); p.px(cx, cy + 1, C.head); p.px(cx, cy + 2, C.head); }
-const TABS = [["grow", "GROW"], ["ups", "UPGRADES"], ["tree", "TREE"], ["pets", "PETS"], ["wilds", "WILDS"], ["fruit", "FRUIT"], ["rec", "RECORD"]];
+const TABS = [["grow", "GROW"], ["ups", "UPGRADES"], ["tree", "TREE"], ["wilds", "WILDS"], ["pets", "PETS"], ["fruit", "FRUIT"], ["rec", "RECORD"]];
 const SHORT = { ups: "UPS", rec: "REC", fruit: "FRT" };
 const avail = () => UP.filter((u) => !S.ups[u.id] && u.req()).sort((a, b) => a.cost - b.cost);
 // tiny pixel icons for the tabs
@@ -1104,7 +1104,7 @@ function drawTabs() {
     const hv = hit(x, r.y, w, r.h, () => pickTab(id));
     if (sel) panel(P, x + 1, r.y + 1, w - 2, r.h, PAN.card, { r: 2 });
     const n = tabBadge(id), col = sel ? C.glow : hv ? C.ink : C.dim;
-    let label = name;
+    let label = tabOpen(id) ? name : "???";
     const roomL = w - 16 - (n ? tw(n) + 5 : 0);
     if (tw(label) > roomL) label = SHORT[id] || name.slice(0, 3);
     const showL = tw(label) <= roomL, lw = 9 + (showL ? tw(label) + 3 : 0) + (n ? tw(n) + 5 : 0), lx = x + Math.round((w - lw) / 2);
@@ -1125,7 +1125,7 @@ function drawIconBar() {
     if (sel) panel(P, x + 2, r.y + 2, w - 4, r.h - 3, PAN.card, { r: 2 });
     const col = sel ? C.glow : hv ? C.ink : hex("#b8a890"), cx = x + Math.round(w / 2);
     if (tabOpen(id)) tabIcon(P, id, cx, r.y + 7, col); else lockIcon(P, cx, r.y + 7, hex("#5e6e58"));
-    const lbl = tw(name) <= w - 4 ? name : SHORT[id] || name.slice(0, 3);
+    const lbl = !tabOpen(id) ? "???" : tw(name) <= w - 4 ? name : SHORT[id] || name.slice(0, 3);
     txt(lbl, cx, r.y + 14, col, { align: "center" });
     const n = tabBadge(id);
     if (n) { P.rect(cx + 5, r.y + 2, tw(n) + 3, 8, C.cap); txt(n, cx + 7, r.y + 3, WHITE); }
@@ -1134,7 +1134,7 @@ function drawIconBar() {
   P.rect(hd.x, hd.y, hd.w, hd.h, C.head); P.rect(hd.x, hd.y, hd.w, 1, hex("#2f4a38"));
   const hv = hit(hd.x, hd.y, hd.w, hd.h, () => setDrawer(ui.drawer ? 0 : 1));
   P.rect(Math.round(hd.w / 2) - 12, hd.y + 3, 24, 3, hv ? C.glow : hex("#3f6a48"));
-  if (!ui.drawer) txt(TABS.find((t) => t[0] === ui.tab)[1], hd.w - 6, hd.y + 2, C.dim, { align: "right" });
+  if (!ui.drawer) txt((tabOpen(ui.tab) ? TABS.find((t) => t[0] === ui.tab)[1] : "???"), hd.w - 6, hd.y + 2, C.dim, { align: "right" });
 }
 
 /* ---------- the tabs ---------- */
@@ -1172,6 +1172,12 @@ function drawGrow(x, y, w) {
   for (const t of vis) {
     const k = amount(t.i), c = costOf(t.i, k), o = S.owned[t.i], per = t.prod * tierMul(t.i) * g;
     const bw = Math.min(62, Math.max(48, tw(fmt(c), "big") + 12)), rh = 36, tx = x + 28, room = w - bw - 38;
+    if (tierBoss(t.i)) {
+      plate(x, y, w, rh - 2, "off"); P.rect(x + 3, y + 3, 22, 28, hex("#111a15")); lockIcon(P, x + 14, y + 17, hex("#4a5a50"));
+      txt("???", tx, y + 4, C.dim, { font: "big" });
+      txt(cut(tabOpen("wilds") ? `BEAT THE ${tierBoss(t.i).name.toUpperCase()} TO UNLOCK` : "KEEP FRUITING", room + bw), tx, y + 16, C.warn);
+      y += rh; continue;
+    }
     plate(x, y, w, rh - 2, "card");
     P.rect(x + 3, y + 3, 22, 28, hex("#132019"));
     tierIcon(P, t.i, x + 14, y + 28, performance.now() / 1000);
@@ -1181,7 +1187,6 @@ function drawGrow(x, y, w) {
     const next = MS.find((m) => m > o), prev = [0, ...MS].filter((m) => m <= o).pop(), bwid = room;
     const ms = next ? `x${msMul()} AT ${next}` : "MAXED", line = o ? `${fmt(per)} EACH, ${fmt(per * o)}/S` : `${fmt(per)}/S EACH`;
     const fits = tw(line) + tw(ms) + 8 <= room;
-    if (tierBoss(t.i)) { txt(cut(`BEAT THE ${tierBoss(t.i).name.toUpperCase()} IN THE WILDS`, room), tx, y + 21, C.warn); P.rect(tx, y + 28, bwid, 2, C.track); plate(x + w - bw - 4, y + 4, bw, rh - 10, "off"); lockIcon(P, x + w - bw / 2 - 4, y + 12, C.dim); txt("LOCKED", x + w - bw / 2 - 4, y + 18, hex("#5e6e58"), { align: "center" }); y += rh; continue; }
     txt(cut(line, room), tx, y + 21, C.glow);
     if (fits) txt(ms, tx + room, y + 21, C.dim, { align: "right" });
     P.rect(tx, y + 28, bwid, 2, C.track);
@@ -1227,7 +1232,7 @@ function drawFruit(x, y, w) {
   for (const l of wrap(info, w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
   y += 4;
   button(x, y, w, 20, Date.now() < ui.confirmFruit ? "SURE? CLICK AGAIN" : "FRUIT NOW", g ? "hot" : "off", g ? fruit : null, "big"); y += 26;
-  if (g) { txt(`+${fmt(d)} DEW FOR PETS`, x + 2, y - 3, DEWC); y += 6; }
+  if (g) { txt(`+${fmt(d)} DEW${tabOpen("pets") ? " FOR PETS" : ""}`, x + 2, y - 3, DEWC); y += 6; }
   txt(`SPORES TO SPEND: ${fmt(S.spores)}`, x + 2, y, C.ink, { font: "big" }); y += 11;
   for (const l of wrap("Spend spores on skills in the spore tree. Spending keeps their bonus, and skills last through every run.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
   y += 3;
@@ -1335,7 +1340,7 @@ function drawPetTab(x, y, w) {
 function drawWilds(x, y, w) {
   txt("THE WILDS", x + 2, y + 2, C.ink, { font: "big" });
   txt(`${fmt(W().chitin)} CHITIN`, x + w - 2, y + 2, hex("#e0a8ff"), { font: "big", align: "right" }); y += 13;
-  for (const l of wrap("Pests creep in from the edges. Your hyphae and pets fight on their own; tap a pest to hit it hard. Win waves for chitin, beat each boss for a trophy and the next zone. Leave the wilds alone for 4 minutes and pests come raiding: every bite eats some of your nutrients.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
+  for (const l of wrap("Pests creep in from the edges. Your hyphae (and pets, once you have them) fight on their own; tap a pest to hit it hard. Win waves for chitin, beat each boss for a trophy and the next zone. Leave the wilds alone for 4 minutes and pests come raiding: every bite eats some of your nutrients.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
   y += 3;
   if (fight) {
     const F = fight;
