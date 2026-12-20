@@ -147,11 +147,11 @@ function adopt(pt) {
 // The wilds: zones of pest waves, each ending in a boss. Wins drop chitin for gear; bosses leave trophies.
 const WAVES = 5;
 const ZONES = [
-  { id: "floor", name: "Forest floor", hp: 600, ch: 1, foes: ["mite", "slugling", "springtail"], boss: { id: "slug", name: "Giant slug", kind: "armor", how: "Slime shell: your network and pets do a third of the damage. Taps hit full, and the lantern stuns it", trophy: "Absorbing x2" } },
-  { id: "dead", name: "Deadwood", hp: 6e5, ch: 4, foes: ["ant", "mite", "gnat"], boss: { id: "ants", name: "Ant colony", kind: "spawn", how: "Keeps calling in more ants", trophy: "Pets fight twice as hard" } },
-  { id: "cave", name: "Dark cave", hp: 6e8, ch: 15, foes: ["mould", "gnat", "slugling"], boss: { id: "queen", name: "Mould queen", kind: "heal", how: "Heals itself and halves your production while it lives", trophy: "All production x1.5" } },
-  { id: "swamp", name: "Sunken swamp", hp: 6e11, ch: 50, foes: ["gnat", "springtail", "mould"], boss: { id: "cordy", name: "Rival cordyceps", kind: "drain", how: "Drains 1% of your nutrients every second", trophy: "Chitin drops x2" } },
-  { id: "rot", name: "Heart of rot", hp: 6e14, ch: 200, foes: ["mould", "ant", "gnat", "mite"], boss: { id: "rot", name: "The rot", kind: "grow", how: "Shrugs off more damage the longer the fight lasts", trophy: "All production x2" } },
+  { id: "floor", name: "Forest floor", hp: 6e7, ch: 1, foes: ["mite", "slugling", "springtail"], boss: { id: "slug", name: "Giant slug", kind: "armor", how: "Slime shell: your network and pets do a third of the damage. Taps hit full, and the lantern stuns it", trophy: "Absorbing x2" } },
+  { id: "dead", name: "Deadwood", hp: 6e10, ch: 4, foes: ["ant", "mite", "gnat"], boss: { id: "ants", name: "Ant colony", kind: "spawn", how: "Keeps calling in more ants", trophy: "Pets fight twice as hard" } },
+  { id: "cave", name: "Dark cave", hp: 6e13, ch: 15, foes: ["mould", "gnat", "slugling"], boss: { id: "queen", name: "Mould queen", kind: "heal", how: "Heals itself and halves your production while it lives", trophy: "All production x1.5" } },
+  { id: "swamp", name: "Sunken swamp", hp: 6e16, ch: 50, foes: ["gnat", "springtail", "mould"], boss: { id: "cordy", name: "Rival cordyceps", kind: "drain", how: "Drains 1% of your nutrients every second", trophy: "Chitin drops x2" } },
+  { id: "rot", name: "Heart of rot", hp: 6e19, ch: 200, foes: ["mould", "ant", "gnat", "mite"], boss: { id: "rot", name: "The rot", kind: "grow", how: "Shrugs off more damage the longer the fight lasts", trophy: "All production x2" } },
 ];
 const GEAR = [
   { id: "thorn", name: "Thorny hyphae", cost: 5, say: (l) => `Your network deals x${fmt(1.5 ** l)} damage` },
