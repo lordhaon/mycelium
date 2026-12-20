@@ -242,7 +242,7 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public boolean adReady() { return rewarded != null; }
-        @JavascriptInterface public void showAd(String kind) { if (kind.matches("[a-z]{1,12}")) runOnUiThread(() -> showAd(kind)); }
+        @JavascriptInterface public void showAd(String kind) { if (kind.matches("[a-z]{1,12}")) runOnUiThread(() -> MainActivity.this.showAd(kind)); }
         @JavascriptInterface public boolean supporter() { return supporter; }
         @JavascriptInterface public String packPrice() { return packPrice; }
         @JavascriptInterface public void buyPack() { MainActivity.this.buyPack(); }
