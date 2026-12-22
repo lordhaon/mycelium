@@ -24,6 +24,9 @@ android {
     defaultConfig {
         minSdk 24
         targetSdk 36
+        // the Midnight Bitworks account: the site, and its Google web client ID (sign-in asks Google for a token for it)
+        buildConfigField 'String', 'MB_API', '"https://midnightbitworks.com"'
+        buildConfigField 'String', 'MB_CLIENT_ID', '"414146904594-l02g1v0leqcplk3nqt4nea0ugpdbrujb.apps.googleusercontent.com"'
     }
     buildFeatures { buildConfig true }
 
@@ -63,7 +66,10 @@ android {
     }
 
     buildTypes {
-        release { minifyEnabled false }
+        // debug builds keep the game files they were built with (no update from GitHub), for testing unpushed changes
+        debug { buildConfigField 'boolean', 'GAME_UPDATES', 'false' }
+        // a release built with -PnoGameUpdates (for testing on a phone) also keeps its own game files
+        release { minifyEnabled false; buildConfigField 'boolean', 'GAME_UPDATES', project.hasProperty('noGameUpdates') ? 'false' : 'true' }
     }
 
     sourceSets {
@@ -98,4 +104,7 @@ dependencies {
     implementation 'com.google.android.gms:play-services-ads:24.4.0'
     implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
     implementation 'com.android.billingclient:billing:8.0.0'
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
 }

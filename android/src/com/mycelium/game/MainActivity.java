@@ -27,7 +27,24 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import android.content.SharedPreferences;
+import android.os.CancellationSignal;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
@@ -215,6 +232,66 @@ public class MainActivity extends Activity {
         });
     }
 
+    // ---- the Midnight Bitworks account: Google sign-in, then midnightbitworks.com's API with the app token ----
+    // The token stays here (app-private storage); the game page only gets back each call's status and body.
+    final ExecutorService net = Executors.newSingleThreadExecutor();
+    SharedPreferences prefs() { return getSharedPreferences("mb_account", MODE_PRIVATE); }
+    void accountEvent(boolean ok, String error) {
+        js("window.mbAccountEvent && window.mbAccountEvent({ok:" + ok + ",error:" + JSONObject.quote(error == null ? "" : error) + "})");
+    }
+
+    void signIn() {
+        GetSignInWithGoogleOption opt = new GetSignInWithGoogleOption.Builder(BuildConfig.MB_CLIENT_ID).build();
+        GetCredentialRequest req = new GetCredentialRequest.Builder().addCredentialOption(opt).build();
+        CredentialManager.create(this).getCredentialAsync(this, req, new CancellationSignal(), net,
+            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                @Override public void onResult(GetCredentialResponse r) {
+                    Credential c = r.getCredential();
+                    if (!(c instanceof CustomCredential) || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) { accountEvent(false, "Google sign-in gave an unexpected answer."); return; }
+                    try {
+                        String idToken = GoogleIdTokenCredential.createFrom(c.getData()).getIdToken();
+                        JSONObject body = new JSONObject().put("credential", idToken).put("client", "app");
+                        String[] res = http("POST", "/api/auth/google", body.toString(), null);
+                        if (!res[0].equals("200")) { accountEvent(false, "The account server said no (" + res[0] + ")."); return; }
+                        JSONObject jo = new JSONObject(res[1]), acc = jo.getJSONObject("account");
+                        prefs().edit().putString("token", jo.getString("token")).putString("id", acc.optString("id"))
+                            .putString("name", acc.optString("name")).putString("email", acc.optString("email")).apply();
+                        accountEvent(true, null);
+                    } catch (Exception e) { Log.w(TAG, "sign-in", e); accountEvent(false, "Sign-in failed: " + e.getMessage()); }
+                }
+                @Override public void onError(GetCredentialException e) {
+                    Log.w(TAG, "sign-in: " + e.getType() + " " + e.getMessage());
+                    accountEvent(false, e instanceof GetCredentialCancellationException ? "Sign-in cancelled." : "Google sign-in failed: " + e.getMessage());
+                }
+            });
+    }
+
+    // one call to midnightbitworks.com; returns {status, body}; status "0" when the network failed
+    String[] http(String method, String path, String body, String token) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(BuildConfig.MB_API + path).openConnection();
+            c.setRequestMethod(method);
+            c.setConnectTimeout(15000); c.setReadTimeout(30000);
+            c.setRequestProperty("Accept", "application/json");
+            if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
+            else c.setRequestProperty("X-MB", "1");
+            if (body != null && !body.isEmpty()) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
+            }
+            int st = c.getResponseCode();
+            InputStream in = st >= 400 ? c.getErrorStream() : c.getInputStream();
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            if (in != null) { byte[] buf = new byte[16384]; int n; while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); in.close(); }
+            return new String[] { String.valueOf(st), bo.toString("UTF-8") };
+        } catch (Exception e) {
+            Log.w(TAG, "account http " + path + ": " + e.getMessage());
+            return new String[] { "0", "" };
+        } finally { if (c != null) c.disconnect(); }
+    }
+
     // what the game page can ask the app: its version, whether a newer APK is out, and to install it
     class Bridge {
         @JavascriptInterface public String appVersion() { return appVersionName(); }
@@ -246,6 +323,36 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean privacyOptions() { return consent != null && consent.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED; }
         @JavascriptInterface public void showPrivacy() { runOnUiThread(() -> UserMessagingPlatform.showPrivacyOptionsForm(MainActivity.this, err -> { })); }
         @JavascriptInterface public void updateApp() { updater.install(); }
+
+        // the Midnight Bitworks account
+        @JavascriptInterface public String account() {
+            SharedPreferences p = prefs();
+            if (p.getString("token", null) == null) return "{\"signedIn\":false}";
+            try { return new JSONObject().put("signedIn", true).put("id", p.getString("id", "")).put("name", p.getString("name", "")).put("email", p.getString("email", "")).toString(); }
+            catch (Exception e) { return "{\"signedIn\":false}"; }
+        }
+        @JavascriptInterface public void signIn() { runOnUiThread(MainActivity.this::signIn); }
+        @JavascriptInterface public void signOut() {
+            final String tok = prefs().getString("token", null);
+            prefs().edit().clear().apply();
+            if (tok != null) net.execute(() -> http("POST", "/api/auth/logout", "", tok));
+            accountEvent(false, null);
+        }
+        // the game's calls to the account API: only /api/ paths on midnightbitworks.com, always with this app's token
+        @JavascriptInterface public void accountApi(final int id, final String method, final String path, final String body) {
+            net.execute(() -> {
+                String[] res;
+                String tok = prefs().getString("token", null);
+                boolean okMethod = method.equals("GET") || method.equals("PUT") || method.equals("DELETE");
+                if (tok == null) res = new String[] { "401", "{\"error\":\"Not signed in\"}" };
+                else if (!okMethod || !path.matches("/api/[a-z0-9/-]+")) res = new String[] { "400", "{\"error\":\"Bad call\"}" };
+                else {
+                    res = http(method, path, body, tok);
+                    if (res[0].equals("401")) prefs().edit().clear().apply();   // the token expired or the account was deleted
+                }
+                js("window.mbApiDone && window.mbApiDone(" + id + ", " + res[0] + ", " + JSONObject.quote(res[1]) + ")");
+            });
+        }
     }
 
     String appVersionName() {
@@ -282,9 +389,10 @@ public class MainActivity extends Activity {
     // a newly installed APK carries its own game files, so drop any copy downloaded for an older APK
     void freshInstall() {
         try {
-            int app = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            // every install (even the same version again) starts from the game files built into it
+            long app = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
             android.content.SharedPreferences p = getSharedPreferences("app", MODE_PRIVATE);
-            if (p.getInt("apk", -1) != app) { deleteTree(live()); deleteTree(next()); p.edit().putInt("apk", app).apply(); }
+            if (p.getLong("installed", -1) != app) { deleteTree(live()); deleteTree(next()); p.edit().putLong("installed", app).apply(); }
         } catch (Exception e) { Log.w(TAG, "install check failed: " + e); }
     }
 
@@ -301,6 +409,8 @@ public class MainActivity extends Activity {
     }
 
     void checkForUpdate() {
+        // debug builds run the game files they were built with, so a test build isn't swapped for what's on GitHub
+        if (!BuildConfig.GAME_UPDATES) { Log.i(TAG, "game-file updates are off in this build"); return; }
         new Thread(() -> {
             try {
                 // pin everything to the newest commit, so the manifest and files always match and nothing is stale

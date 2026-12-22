@@ -1582,6 +1582,124 @@ function doImport() {
   save();
   setMsg("Save loaded"); toast("Save loaded"); sfx.perk();
 }
+// ---- the Midnight Bitworks account (Android app only): sign in with Google and keep this save in step with the
+// account at midnightbitworks.com, the same save the website's Play page uses. The app makes the network calls and
+// keeps the sign-in token; this page only sees each call's answer. Every upload says which account save it last saw
+// (ifUpdated), so a save made on another device is never overwritten: when the two differ, the player picks one.
+const MB = (() => {
+  const on = appCan("accountApi"), AT = "mb.at.mycelium", OWNER = "mb.owner.mycelium", EVERY = 2 * 60 * 1000;
+  const st = { on, note: "", choice: null, confirmDel: 0 };
+  if (!on) return st;
+  let calls = 0, lastUp = 0, lastSent = null, busy = false, accT = 0, acc = null;
+  const waiting = {};
+  window.mbApiDone = (id, status, text) => {
+    const f = waiting[id]; delete waiting[id];
+    let body = null; try { body = text ? JSON.parse(text) : null; } catch {}
+    if (f) f({ status, ok: status >= 200 && status < 300, body });
+  };
+  window.mbAccountEvent = (ev) => { accT = 0; if (ev && ev.ok) { st.note = "Signed in"; check(); } else st.note = (ev && ev.error) || ""; };
+  const call = (m, path, b) => new Promise((res) => { const id = ++calls; waiting[id] = res; APP.accountApi(id, m, path, b == null ? "" : JSON.stringify(b)); });
+  // who is signed in (asked of the app at most twice a second)
+  st.account = () => {
+    if (Date.now() - accT > 500) { accT = Date.now(); try { const a = JSON.parse(APP.account() || "{}"); acc = a.signedIn ? a : null; } catch { acc = null; } }
+    return acc;
+  };
+  const summary = (d) => ({ fruits: (d && d.fruits) || 0, skills: Object.keys((d && d.perks) || {}).length });
+  const localAt = () => Number(localStorage.getItem(AT)) || 0;
+  const current = () => { save(); return localStorage.getItem(KEY); };
+  const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  st.when = (t) => { const d = new Date(t); return `${MON[d.getMonth()]} ${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
+
+  async function upload(data, ifUpdated) {
+    let d = null; try { d = JSON.parse(data); } catch {}
+    const r = await call("PUT", "/api/saves/mycelium", { data, summary: summary(d), ifUpdated });
+    if (r.ok) { localStorage.setItem(AT, String(r.body.updatedAt)); lastSent = data; lastUp = Date.now(); st.note = `Saved to your account ${st.when(r.body.updatedAt)}`; }
+    return r;
+  }
+  // on start, on sign-in and when the app comes back: compare with the account's save and settle
+  async function check() {
+    const a = st.account(); if (!a || busy || st.choice) return;
+    busy = true;
+    try {
+      const local = current();
+      // a different account on this phone: its save isn't the one this phone last matched
+      if (localStorage.getItem(OWNER) !== a.id) { localStorage.removeItem(AT); localStorage.setItem(OWNER, a.id); }
+      const g = await call("GET", "/api/saves/mycelium");
+      if (g.status === 401) { accT = 0; st.note = "Signed out. Sign in again to sync"; return; }
+      if (g.status === 404) { await upload(local, null); return; }
+      if (!g.ok) { st.note = g.status ? `Couldn't reach your account (${g.status})` : "Offline. It syncs when you're back online"; return; }
+      const sv = g.body;
+      // this phone carried on from the account's save: just send the newer one
+      if (localAt() === sv.updatedAt) { await upload(current(), sv.updatedAt); return; }
+      const d = readCode(sv.data);
+      if (!d) { st.note = "The account's save couldn't be read"; return; }
+      st.choice = { sv, d };
+      ui.tab = "set"; ui.scroll.set = 0; setDrawer(1);
+      toast("Two saves: pick one in Settings");
+    } finally { busy = false; }
+  }
+  // while playing: upload every couple of minutes, and when the app is put away
+  async function tick(force) {
+    if (!st.account() || busy || st.choice) return;
+    if (!force && Date.now() - lastUp < EVERY) return;
+    const data = current();
+    if (!data || data === lastSent) return;
+    busy = true;
+    try {
+      const r = await upload(data, localAt() || null);
+      if (r.status === 409) { busy = false; return check(); }
+      if (!r.ok) st.note = r.status ? `Account sync failed (${r.status})` : "Offline. It syncs when you're back online";
+    } finally { busy = false; }
+  }
+  st.keepPhone = async () => {
+    const c = st.choice; st.choice = null; if (!c) return;
+    const r = await upload(current(), c.sv.updatedAt);
+    if (!r.ok) check();
+  };
+  st.useAccount = () => {
+    const c = st.choice; st.choice = null; if (!c) return;
+    load(c.d);
+    fight = null; autoNext = null; truffle = null; sceneFx.length = 0; ui.dialog = null;
+    save();
+    localStorage.setItem(AT, String(c.sv.updatedAt)); lastSent = null; lastUp = 0;
+    toast("Loaded your account's save"); sfx.perk();
+    tick(true);
+  };
+  st.signIn = () => { st.note = "Opening Google sign-in..."; APP.signIn(); };
+  st.syncNow = () => { st.note = "Syncing..."; lastSent = null; tick(true).then(() => check()); };
+  st.signOut = () => { tick(true).then(() => { APP.signOut(); accT = 0; st.note = "Signed out. Your save stays on this phone"; }); };
+  st.deleteAccount = async () => {
+    if (Date.now() > st.confirmDel) { st.confirmDel = Date.now() + 4000; return; }
+    st.confirmDel = 0; st.note = "Deleting...";
+    const r = await call("DELETE", "/api/account");
+    if (r.ok) { localStorage.removeItem(AT); localStorage.removeItem(OWNER); APP.signOut(); accT = 0; st.note = "Account deleted. Your save stays on this phone"; }
+    else st.note = `Couldn't delete the account (${r.status})`;
+  };
+
+  setTimeout(check, 1500);
+  setInterval(() => { if (!document.hidden) tick(false); }, 30000);
+  addEventListener("visibilitychange", () => { if (document.hidden) tick(true); else check(); });
+  return st;
+})();
+// the account part of Settings
+function drawAccount(x, y, w, bw) {
+  if (!MB.on) return y;
+  txt("ACCOUNT", x + 2, y, C.ink, { font: "big" }); y += 11;
+  const a = MB.account();
+  if (!a) {
+    for (const l of wrap("Sign in with Google to keep your save in a Midnight Bitworks account. Carry on on another phone or at midnightbitworks.com.", w - 4)) { txt(l, x + 2, y, C.dim); y += 7; }
+    y += 3;
+    button(x, y, Math.min(w, 150), 14, "SIGN IN WITH GOOGLE", "go", MB.signIn); y += 19;
+  } else {
+    txt("SIGNED IN", x + 2, y, C.dim); txt(cut(a.name || a.email || "YES", w - 60), x + w - 2, y, C.ink, { align: "right" }); y += 10;
+    button(x, y, bw, 14, "SYNC NOW", "go", MB.syncNow);
+    button(x + bw + 4, y, bw, 14, "SIGN OUT", "card", MB.signOut); y += 18;
+    button(x, y, Math.min(w, 150), 13, Date.now() < MB.confirmDel ? "DELETE EVERYTHING? TAP AGAIN" : "DELETE MY ACCOUNT", "card", MB.deleteAccount); y += 16;
+    for (const l of wrap("Deleting removes the account and its saves for every Midnight Bitworks game. The save on this phone stays.", w - 4)) { txt(l, x + 2, y, hex("#5e6e58")); y += 7; }
+  }
+  if (MB.note) { for (const l of wrap(MB.note, w - 4)) { txt(l, x + 2, y, C.glow); y += 7; } }
+  return y + 6;
+}
 function drawSettings(x, y, w) {
   const bw = Math.floor((w - 4) / 2);
   txt("SETTINGS", x + 2, y + 2, C.ink, { font: "big" }); y += 18;
@@ -1594,6 +1712,17 @@ function drawSettings(x, y, w) {
     button(x + 5, y + 31, bw - 6, 13, "LOAD IT", "go", doImport);
     button(x + bw + 3, y + 31, bw - 6, 13, "CANCEL", "card", () => { ui.importing = null; });
     y += 54;
+  }
+  if (MB.choice) {
+    const { sv, d } = MB.choice;
+    plate(x, y, w, 62, "hot");
+    txt("WHICH SAVE?", x + 6, y + 5, WHITE, { font: "big" });
+    txt(cut(`THIS PHONE: FRUITED ${S.fruits || 0}, ${fmt(S.n)}, ${Object.keys(S.perks || {}).length} SKILLS`, w - 12), x + 6, y + 16, WHITE);
+    txt(cut(`ACCOUNT: FRUITED ${d.fruits || 0}, ${fmt(d.n)}, ${Object.keys(d.perks || {}).length} SKILLS`, w - 12), x + 6, y + 24, WHITE);
+    txt(cut(`ACCOUNT SAVED ${MB.when(sv.updatedAt)}. THE OTHER IS REPLACED`, w - 12), x + 6, y + 32, C.gold);
+    button(x + 5, y + 42, bw - 6, 14, "KEEP THIS PHONE'S", "card", MB.keepPhone);
+    button(x + bw + 3, y + 42, bw - 6, 14, "LOAD THE ACCOUNT'S", "go", MB.useAccount);
+    y += 68;
   }
   txt("SOUND", x + 2, y, C.ink, { font: "big" }); y += 11;
   button(x, y, bw, 14, audio.sfx ? "EFFECTS ON" : "EFFECTS OFF", audio.sfx ? "go" : "card", () => setSfx(!audio.sfx));
@@ -1612,6 +1741,7 @@ function drawSettings(x, y, w) {
   y += 18;
   if (ui.setMsg && ui.setMsg.m && Date.now() - ui.setMsg.at < 8000) { for (const l of wrap(ui.setMsg.m, w - 4)) { txt(l, x + 2, y, ui.setMsg.bad ? C.warn : C.glow); y += 7; } }
   y += 6;
+  y = drawAccount(x, y, w, bw);
   txt("VERSION", x + 2, y, C.ink, { font: "big" }); y += 11;
   txt("GAME", x + 2, y, C.dim); txt(gameVer, x + w - 2, y, C.ink, { align: "right" }); y += 9;
   if (APP) {

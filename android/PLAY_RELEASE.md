@@ -77,13 +77,16 @@ It needs Android Studio installed (its JDK and Android SDK). The first build dow
    - AdMob collects device and advertising IDs, approximate location from IP, and app interactions, for ads and analytics.
    - Purchases go through Google Play Billing.
    - The app connects to GitHub (raw.githubusercontent.com and api.github.com) to download game-file updates.
-   - The game itself collects nothing. Saves stay on the device.
+   - Optional sign-in: if the player signs in (Settings → Account), their Google name, email and account ID, and the game save, are stored at midnightbitworks.com. Declare them as optional, used for account management and app functionality, deletable in the app.
+   - Without sign-in, the game collects nothing. Saves stay on the device.
 7. **Advertising ID:** declare that the app uses it (AdMob adds the `AD_ID` permission).
 8. **Content rating questionnaire:** mild cartoon fighting with pests, no blood.
 9. **Target audience: 13+.** Including under-13s brings in Google's Families ad rules.
 10. **Payments profile** (bank and tax details), then the one-time in-app product **`supporter_pack`** with your price. Create the product after the first upload, since Play only allows it once a build with the billing library is uploaded.
 11. **AdMob:** link the app once it's on Play, and host `app-ads.txt` at `midnightbitworks.com` (the website on your developer account).
-12. **Closed test:** 12+ testers opted in for 14 days in a row, then apply for production access.
+12. **Google sign-in (Google Cloud, project `midnight-bitworks`):** add an Android OAuth client for `com.midnightbitworks.mycelium` with your **upload key's** SHA-1, and once Play App Signing is on, another with the **app signing key's** SHA-1 (Play Console → Test and release → App integrity). Without them, sign-in fails in the Play version. The GitHub version (`com.mycelium.game`) already has one. Get a key's SHA-1 with `keytool -list -v -keystore midnightbitworks-upload.jks`.
+13. **Account deletion URL:** Play asks for a web link where people can delete their account: `https://midnightbitworks.com/delete-account`.
+14. **Closed test:** 12+ testers opted in for 14 days in a row, then apply for production access.
 
 ## Notes
 
